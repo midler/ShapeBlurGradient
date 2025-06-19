@@ -1,4 +1,3 @@
-
 interface BlurGradientMessage {
   type: string;
   count: number;
@@ -82,7 +81,7 @@ const pathGenerators: Array<(w: number, h: number) => string> = [
 
 // Runs this code if the plugin is run in Figma
 if (figma.editorType === 'figma') {
-  figma.showUI(__html__, { width: 240, height: 280 });
+  figma.showUI(__html__, { width: 420, height: 480 });
 
   figma.ui.onmessage = async (msg: BlurGradientMessage) => {
     if (msg.type === 'create-blur-gradient') {
@@ -198,22 +197,50 @@ if (figma.editorType === 'figma') {
           polygon.y = Math.random() * (bounds.height - size);
           shape = polygon;
         } else if (shapeType === 'VECTOR') {
+          // VECTOR: плавный blob (медуза) через bezier-кривые
           const vector = figma.createVector();
+          vector.name = `Blob ${i + 1}`;
           const w = Math.min(bounds.width, bounds.height) * (0.3 + Math.random() * 0.5);
-          const h = w; // Keep it square for these path generators
-          vector.name = `Vector ${i + 1}`;
-
-          // Select a random path generator function
-          const generator = pathGenerators[Math.floor(Math.random() * pathGenerators.length)];
-          const pathData = generator(w, h); // Generate path data based on w, h
-
+          const h = w;
+          const cx = w / 2;
+          const cy = h / 2;
+          const points = 7 + Math.floor(Math.random() * 4); // 7-10 точек
+          const rBase = w / 2 * (0.85 + Math.random() * 0.1);
+          const angleStep = (Math.PI * 2) / points;
+          const pts = [];
+          for (let j = 0; j < points; j++) {
+            const angle = angleStep * j;
+            const r = rBase * (0.85 + Math.random() * 0.3);
+            pts.push([
+              cx + Math.cos(angle) * r,
+              cy + Math.sin(angle) * r
+            ]);
+          }
+          // Генерируем плавный path через bezier-кривые
+          let path = `M ${pts[0][0]} ${pts[0][1]}`;
+          for (let j = 0; j < points; j++) {
+            const p0 = pts[j];
+            const p1 = pts[(j + 1) % points];
+            const p2 = pts[(j + 2) % points];
+            // Контрольные точки для плавности (Catmull-Rom to Bezier)
+            const c1x = p1[0] - (p2[0] - p0[0]) / 6;
+            const c1y = p1[1] - (p2[1] - p0[1]) / 6;
+            const c2x = p1[0];
+            const c2y = p1[1];
+            path += ` C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p1[0]} ${p1[1]}`;
+          }
+          path += ' Z';
           vector.vectorPaths = [{
             windingRule: "NONZERO",
-            data: pathData
+            data: path
           }];
-          vector.resize(w, h);
           vector.x = Math.random() * (bounds.width - w);
           vector.y = Math.random() * (bounds.height - h);
+          vector.fills = [{
+            type: 'SOLID',
+            color: msg.random ? getRandomColor() : getPredefinedColor(i, msg.count),
+            opacity: msg.opacity
+          }];
           shape = vector;
         }
         if (shape) {

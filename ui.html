@@ -1,102 +1,220 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Blur Gradient Effect</title>
-  <style>
-    body {
-      font-family: 'Inter', Arial, sans-serif;
-      background: #181A20;
-      color: #F3F4F6;
-      margin: 0;
-    }
-    .container {
-      padding: 24px 20px 20px 20px;
-      background: #23242A;
-      border-radius: 16px;
-      box-shadow: 0 4px 24px 0 #0002;
-      max-width: 320px;
-      margin: 24px auto;
-    }
-    h2 {
-      text-align: center;
-      font-size: 1.3em;
-      font-weight: 700;
-      margin-bottom: 18px;
-      letter-spacing: 0.01em;
-    }
-    label, p {
-      font-size: 1em;
-      margin-bottom: 10px;
-      display: flex;
-      align-items: center;
-    }
-    input[type="number"], input[type="range"] {
-      margin-left: 10px;
-      flex: 1;
-    }
-    input[type="range"] {
-      width: 100px;
-    }
-    input[type="checkbox"] {
-      margin-right: 8px;
-    }
-    button {
-      background: linear-gradient(90deg, #6C63FF 0%, #48C6EF 100%);
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      padding: 10px 18px;
-      font-size: 1em;
-      font-weight: 600;
-      margin: 10px 6px 0 0;
-      cursor: pointer;
-      transition: background 0.2s;
-    }
-    button#cancel {
-      background: #23242A;
-      color: #aaa;
-      border: 1px solid #444;
-    }
-    button:hover:not(#cancel) {
-      background: linear-gradient(90deg, #48C6EF 0%, #6C63FF 100%);
-    }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <h2>Blur Gradient Effect</h2>
-    <p><span>Number of shapes:</span> <input id="count" type="number" value="5" min="3" max="10"></p>
-    <p><span>Blur amount:</span> <input id="blur" type="range" min="5" max="50" value="20"></p>
-    <p><span>Opacity:</span> <input id="opacity" type="range" min="10" max="100" value="70"></p>
-    <div style="margin-bottom: 10px;">
-      <label><input type="checkbox" id="random" checked> Random colors</label>
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blur Gradient Effect</title>
+    <style>
+      html, body {
+        height: 100%;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: 'Inter', Arial, sans-serif;
+        background: #181A20;
+        color: #F3F4F6;
+        min-height: 100vh;
+        height: 100vh;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        overflow: hidden;
+      }
+      .container {
+        padding: 18px 18px 14px 18px;
+        background: #23242A;
+        border-radius: 16px;
+        box-shadow: 0 4px 24px 0 #0004;
+        width: 100%;
+        max-width: 340px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        height: auto;
+        min-height: unset;
+        max-height: unset;
+        overflow-y: visible;
+      }
+      h2 {
+        text-align: center;
+        font-size: 1.13em;
+        font-weight: 800;
+        margin: 0 0 2px 0;
+        letter-spacing: 0.01em;
+      }
+      .subtitle {
+        text-align: center;
+        font-size: 0.93em;
+        color: #b3b6c6;
+        margin-bottom: 8px;
+        margin-top: 0;
+      }
+      .input-group {
+        font-size: 0.95em;
+        display: flex;
+        flex-direction: column;
+        margin-bottom: 0;
+      }
+      .input-group label {
+        margin-bottom: 2px;
+        color: #b3b6c6;
+        font-weight: 500;
+      }
+      .input-with-value {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .input-with-value input[type="range"] {
+        flex-grow: 1;
+      }
+      .input-with-value .value-display {
+        min-width: 28px;
+        text-align: right;
+        color: #8ec6ff;
+        font-weight: 600;
+        font-size: 0.97em;
+      }
+      input[type="number"], input[type="range"] {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 4px;
+        font-size: 0.97em;
+        border-radius: 5px;
+        border: 1px solid #35364a;
+        background-color: #191a22;
+        color: #F3F4F6;
+        outline: none;
+        transition: border 0.2s;
+      }
+      input[type="number"]:focus, input[type="range"]:focus {
+        border: 1.5px solid #6C63FF;
+      }
+      input[type="range"] {
+        accent-color: #48C6EF;
+        height: 2px;
+        margin: 0;
+      }
+      .checkbox-group {
+        display: flex;
+        align-items: center;
+        margin: 2px 0 0 0;
+      }
+      input[type="checkbox"] {
+        margin-right: 6px;
+        accent-color: #48C6EF;
+        width: 15px;
+        height: 15px;
+      }
+      .buttons {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-top: 6px;
+      }
+      button {
+        background: linear-gradient(90deg, #6C63FF 0%, #48C6EF 100%);
+        color: #fff;
+        border: none;
+        border-radius: 7px;
+        padding: 8px 0;
+        font-size: 0.97em;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background 0.2s, transform 0.1s;
+        width: 100%;
+        box-sizing: border-box;
+        letter-spacing: 0.01em;
+      }
+      button#cancel {
+        background: #23242A;
+        color: #aaa;
+        border: 1px solid #444;
+        font-weight: 600;
+      }
+      button:hover:not(#cancel) {
+        background: linear-gradient(90deg, #48C6EF 0%, #6C63FF 100%);
+        transform: translateY(-1px) scale(1.02);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h2>Blur Gradient Effect</h2>
+      <div class="subtitle">Create a beautiful blurry gradient with random shapes</div>
+      <div class="input-group">
+        <label for="count">Number of shapes:</label>
+        <input id="count" type="number" value="50" min="10" max="300">
+      </div>
+      <div class="input-group">
+        <label for="blur">Blur amount:</label>
+        <div class="input-with-value">
+          <input id="blur" type="range" min="10" max="400" value="150">
+          <span id="blur-value" class="value-display">150</span>
+        </div>
+      </div>
+      <div class="input-group">
+        <label for="opacity">Opacity:</label>
+        <div class="input-with-value">
+          <input id="opacity" type="range" min="10" max="100" value="70">
+          <span id="opacity-value" class="value-display">70%</span>
+        </div>
+      </div>
+      <div class="checkbox-group">
+        <input type="checkbox" id="random" checked>
+        <label for="random">Random colors</label>
+      </div>
+      <div class="buttons">
+        <button id="create">Create Effect</button>
+        <button id="cancel">Cancel</button>
+      </div>
     </div>
-    <button id="create">Create Effect</button>
-    <button id="cancel">Cancel</button>
-  </div>
-  <script>
-    document.getElementById('create').onclick = () => {
-      const count = parseInt(document.getElementById('count').value, 10);
-      const blur = parseInt(document.getElementById('blur').value, 10);
-      const opacity = parseInt(document.getElementById('opacity').value, 10) / 100;
-      const random = document.getElementById('random').checked;
+    <script>
 
-      parent.postMessage({
-        pluginMessage: {
-          type: 'create-blur-gradient',
-          count,
-          blur,
-          opacity,
-          random
-        }
-      }, '*')
-    }
+      const countInput = document.getElementById('count');
+      const blurInput = document.getElementById('blur');
+      const blurValueDisplay = document.getElementById('blur-value');
+      const opacityInput = document.getElementById('opacity');
+      const opacityValueDisplay = document.getElementById('opacity-value');
+      const randomCheckbox = document.getElementById('random');
+      document.getElementById('create').onclick = () => {
+        const count = parseInt(document.getElementById('count').value, 10);
+        const blur = parseInt(document.getElementById('blur').value, 10);
+        const opacity = parseInt(document.getElementById('opacity').value, 10) / 100;
+        const random = document.getElementById('random').checked;
 
-    document.getElementById('cancel').onclick = () => {
-      parent.postMessage({ pluginMessage: { type: 'cancel' } }, '*')
-    }
-  </script>
-</body>
+        parent.postMessage({
+          pluginMessage: {
+            type: 'create-blur-gradient',
+            count,
+            blur,
+            opacity,
+            random
+          }
+        }, '*')
+      }
+
+      document.getElementById('cancel').onclick = () => {
+        parent.postMessage({ pluginMessage: { type: 'cancel' } }, '*')
+      }
+
+      // Initialize display values and set up listeners
+      function updateBlurValue() {
+        blurValueDisplay.textContent = blurInput.value;
+      }
+      function updateOpacityValue() {
+        opacityValueDisplay.textContent = opacityInput.value + '%';
+      }
+
+      blurInput.addEventListener('input', updateBlurValue);
+      opacityInput.addEventListener('input', updateOpacityValue);
+
+      // Initial display
+      updateBlurValue();
+      updateOpacityValue();
+    </script>
+  </body>
 </html>
