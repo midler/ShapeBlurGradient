@@ -40,48 +40,10 @@ function getPredefinedColor(index: number, total: number): { r: number; g: numbe
   };
 }
 
-// Helper for random number in range
-function rand(min: number, max: number): number {
-  return min + Math.random() * (max - min);
-}
-
-// Path generator functions
-const pathGenerators: Array<(w: number, h: number) => string> = [
-  // 1. Parameterized Lens/Eye
-  (w, h) => `M 0 ${h / 2} Q ${w * rand(0.4, 0.6)} ${h * rand(0, 0.3)}, ${w} ${h / 2} Q ${w * rand(0.4, 0.6)} ${h * rand(0.7, 1)}, 0 ${h / 2} Z`,
-
-  // 2. Parameterized Arc/Hill
-  (w, h) => `M 0 ${h} Q ${w / 2} ${h * rand(0, 0.5)}, ${w} ${h} Z`,
-
-  // 3. Parameterized Wavy Shape
-  (w, h) => `M 0 ${h / 2} Q ${w / 4} ${h * rand(0, 0.4)}, ${w / 2} ${h / 2} Q ${w * 0.75} ${h * rand(0.6, 1)}, ${w} ${h / 2} Z`,
-
-  // 4. Random Zig-Zag Polygon
-  (w, h) => {
-    let pathData = `M ${rand(w * 0.1, w * 0.3)} ${rand(h * 0.1, h * 0.3)}`; // Start point
-    const segments = Math.floor(rand(3, 6)); // 3 to 5 additional points
-    for (let i = 0; i < segments; i++) {
-      pathData += ` L ${rand(0, w)} ${rand(0, h)}`;
-    }
-    pathData += " Z"; // Close the path
-    return pathData;
-  },
-
-  // 5. Blob with Cubic Bezier curves
-  (w, h) => {
-    const p1 = { x: rand(0, w * 0.3), y: rand(h * 0.3, h * 0.7) };
-    const p2 = { x: rand(w * 0.7, w), y: rand(h * 0.3, h * 0.7) };
-    const cp1_1 = { x: rand(0, w * 0.5), y: rand(0, h * 0.3) };
-    const cp1_2 = { x: rand(w * 0.5, w), y: rand(0, h * 0.3) };
-    const cp2_1 = { x: rand(w * 0.5, w), y: rand(h * 0.7, h) };
-    const cp2_2 = { x: rand(0, w * 0.5), y: rand(h * 0.7, h) };
-    return `M ${p1.x} ${p1.y} C ${cp1_1.x} ${cp1_1.y}, ${cp1_2.x} ${cp1_2.y}, ${p2.x} ${p2.y} C ${cp2_1.x} ${cp2_1.y}, ${cp2_2.x} ${cp2_2.y}, ${p1.x} ${p1.y} Z`;
-  }
-];
 
 // Runs this code if the plugin is run in Figma
 if (figma.editorType === 'figma') {
-  figma.showUI(__html__, { width: 420, height: 480 });
+  figma.showUI(__html__, { width: 420, height: 340 });
 
   figma.ui.onmessage = async (msg: BlurGradientMessage) => {
     if (msg.type === 'create-blur-gradient') {
@@ -155,108 +117,42 @@ if (figma.editorType === 'figma') {
       frame.name = "Blur Gradient";
       parent.insertChild(insertIndex, frame);
 
-      // Вложенный фрейм для шейпов
-      const shapesFrame = figma.createFrame();
-      shapesFrame.resize(bounds.width, bounds.height);
-      shapesFrame.x = 0;
-      shapesFrame.y = 0;
-      shapesFrame.fills = [];
-      shapesFrame.clipsContent = false;
-      shapesFrame.name = "Blur Shapes";
-      frame.appendChild(shapesFrame);
+      // Варианты форм: только треугольник, круг, квадрат
+      const shapeTypes = ['ELLIPSE', 'RECTANGLE', 'TRIANGLE'];
 
-      // Варианты форм, включая Vector
-      const shapeTypes = ['ELLIPSE', 'RECTANGLE', 'TRIANGLE', 'VECTOR'];
-
-      const createdShapes: (EllipseNode | RectangleNode | PolygonNode | VectorNode)[] = [];
+      const createdShapes: SceneNode[] = [];
       for (let i = 0; i < msg.count; i++) {
         // Выбор формы
         const shapeType = shapeTypes[Math.floor(Math.random() * shapeTypes.length)];
-        let shape: EllipseNode | RectangleNode | PolygonNode | VectorNode | null = null;
+        let shape: SceneNode | null = null;
+        const w = Math.min(bounds.width, bounds.height) * (0.3 + Math.random() * 0.5);
+        const h = w;
         if (shapeType === 'ELLIPSE') {
           shape = figma.createEllipse();
-          shape.name = `Ellipse ${i + 1}`;
-          const size = Math.min(bounds.width, bounds.height) * (0.3 + Math.random() * 0.5); // 30%-80% от меньшей стороны
-          shape.resize(size, size);
-          shape.x = Math.random() * (bounds.width - size);
-          shape.y = Math.random() * (bounds.height - size);
+          shape.resize(w, h);
         } else if (shapeType === 'RECTANGLE') {
           shape = figma.createRectangle();
-          shape.name = `Rectangle ${i + 1}`;
-          const size = Math.min(bounds.width, bounds.height) * (0.3 + Math.random() * 0.5);
-          shape.resize(size, size);
-          shape.x = Math.random() * (bounds.width - size);
-          shape.y = Math.random() * (bounds.height - size);
+          shape.resize(w, h);
         } else if (shapeType === 'TRIANGLE') {
           const polygon = figma.createPolygon();
           polygon.pointCount = 3;
-          polygon.name = `Triangle ${i + 1}`;
-          const size = Math.min(bounds.width, bounds.height) * (0.3 + Math.random() * 0.5);
-          polygon.resize(size, size);
-          polygon.x = Math.random() * (bounds.width - size);
-          polygon.y = Math.random() * (bounds.height - size);
+          polygon.resize(w, h);
           shape = polygon;
-        } else if (shapeType === 'VECTOR') {
-          // VECTOR: плавный blob (медуза) через bezier-кривые
-          const vector = figma.createVector();
-          vector.name = `Blob ${i + 1}`;
-          const w = Math.min(bounds.width, bounds.height) * (0.3 + Math.random() * 0.5);
-          const h = w;
-          const cx = w / 2;
-          const cy = h / 2;
-          const points = 7 + Math.floor(Math.random() * 4); // 7-10 точек
-          const rBase = w / 2 * (0.85 + Math.random() * 0.1);
-          const angleStep = (Math.PI * 2) / points;
-          const pts = [];
-          for (let j = 0; j < points; j++) {
-            const angle = angleStep * j;
-            const r = rBase * (0.85 + Math.random() * 0.3);
-            pts.push([
-              cx + Math.cos(angle) * r,
-              cy + Math.sin(angle) * r
-            ]);
-          }
-          // Генерируем плавный path через bezier-кривые
-          let path = `M ${pts[0][0]} ${pts[0][1]}`;
-          for (let j = 0; j < points; j++) {
-            const p0 = pts[j];
-            const p1 = pts[(j + 1) % points];
-            const p2 = pts[(j + 2) % points];
-            // Контрольные точки для плавности (Catmull-Rom to Bezier)
-            const c1x = p1[0] - (p2[0] - p0[0]) / 6;
-            const c1y = p1[1] - (p2[1] - p0[1]) / 6;
-            const c2x = p1[0];
-            const c2y = p1[1];
-            path += ` C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p1[0]} ${p1[1]}`;
-          }
-          path += ' Z';
-          vector.vectorPaths = [{
-            windingRule: "NONZERO",
-            data: path
-          }];
-          vector.x = Math.random() * (bounds.width - w);
-          vector.y = Math.random() * (bounds.height - h);
-          vector.fills = [{
+        }
+        if (shape) {
+          shape.x = Math.random() * (bounds.width - w);
+          shape.y = Math.random() * (bounds.height - h);
+          shape.fills = [{
             type: 'SOLID',
             color: msg.random ? getRandomColor() : getPredefinedColor(i, msg.count),
             opacity: msg.opacity
           }];
-          shape = vector;
-        }
-        if (shape) {
-          const color = msg.random ? getRandomColor() : getPredefinedColor(i, msg.count);
-          shape.fills = [{
-            type: 'SOLID',
-            color: color,
-            opacity: msg.opacity
-          }];
-          const blur = {
+          shape.effects = [{
             type: "LAYER_BLUR",
-            radius: msg.blur > 0 ? msg.blur : 200 + Math.random() * 200, // Используем msg.blur или случайное значение
+            radius: msg.blur > 0 ? msg.blur : 200 + Math.random() * 200,
             visible: true
-          } as BlurEffect;
-          shape.effects = [blur];
-          shapesFrame.appendChild(shape);
+          } as BlurEffect];
+          frame.appendChild(shape);
           createdShapes.push(shape);
         }
       }
