@@ -234,11 +234,23 @@ if (figma.editorType === "figma") {
         : parent.children.indexOf(target) + 1;
       parent.insertChild(insertIndex, frame);
 
+      // An auto-layout parent repositions and may stretch inserted children
+      // ("fill container" stretches the overlay past the target, "hug"
+      // reshapes the frame): take the overlay out of the layout flow before
+      // placing it, so it lands exactly where geometry says.
+      if ("layoutMode" in parent && parent.layoutMode !== "NONE") {
+        frame.layoutPositioning = "ABSOLUTE";
+      }
+
       if (isFrameTarget) {
         // The overlay is a child of the frame: children live in the frame's
         // own coordinate space, which already absorbs the frame's rotation.
         frame.x = 0;
         frame.y = 0;
+        // Follow the frame if it is resized after generation: SCALE keeps the
+        // overlay fitted to the frame's box instead of freezing at MIN/MIN
+        // and spilling past a smaller frame.
+        frame.constraints = { horizontal: "SCALE", vertical: "SCALE" };
       } else {
         // The overlay and the target share the same parent, so their
         // relativeTransform values use the same reference frame: copying the
