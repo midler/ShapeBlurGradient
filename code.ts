@@ -4,11 +4,46 @@
 const OVERLAY_NAME = "Blur Gradient";
 const MIN_SHAPES = 1;
 const MAX_SHAPES = 300;
+const MIN_BLUR = 0;
+const MAX_BLUR = 400;
+const MIN_OPACITY = 10;
+const MAX_OPACITY = 100;
+const DEFAULT_COUNT = 5;
 const DEFAULT_BLUR = 150;
+const DEFAULT_OPACITY = 70; // panel units: percent
+const SETTINGS_KEY = "settings";
 const SHAPE_TYPES = ["ELLIPSE", "RECTANGLE", "TRIANGLE"] as const;
 
-interface BlurGradientMessage {
-  type: string;
+interface CreateMessage {
+  type: "create-blur-gradient";
+  count: number;
+  blur: number;
+  opacity: number;
+  random: boolean;
+}
+
+// The panel cannot touch clientStorage: it asks on load, the plugin answers.
+interface GetSettingsMessage {
+  type: "get-settings";
+}
+
+type PluginMessage = CreateMessage | GetSettingsMessage;
+
+// Plugin -> panel: the outcome of a create attempt. The panel acknowledges
+// both in its status line, so a fire-and-forget send is never silent there.
+interface CreatedMessage {
+  type: "created";
+  target: string;
+  replaced: boolean;
+}
+
+interface CreateErrorMessage {
+  type: "create-error";
+  reason: string;
+}
+
+// Saved between runs, in the panel's own units (opacity in percent).
+interface StoredSettings {
   count: number;
   blur: number;
   opacity: number;
@@ -45,27 +80,123 @@ function getPredefinedColor(index: number, total: number): RGB {
   return hslToRgb((index / total) * 360, 0.8, 0.6);
 }
 
-if (figma.editorType === "figma") {
-  figma.showUI(__html__, { width: 420, height: 380 });
+// A previous run's overlay for this target: a child named "Blur Gradient"
+// inside a frame target, otherwise a sibling of the target above it.
+function findExistingOverlay(target: SceneNode): FrameNode | undefined {
+  const parent: BaseNode & ChildrenMixin =
+    target.type === "FRAME" ? target : target.parent ?? figma.currentPage;
+  return parent.children.find(
+    (child): child is FrameNode => child.type === "FRAME" && child.name === OVERLAY_NAME
+  );
+}
 
-  figma.ui.onmessage = (msg: BlurGradientMessage) => {
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+// Storage is only ever written here, but a changed schema or a corrupted
+// entry must not poison the panel: every field is clamped into range or
+// falls back to the shipped default. Missing fields do the same.
+function clampSettings(raw: unknown): StoredSettings {
+  const s = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+  const count = s.count;
+  const blur = s.blur;
+  const opacity = s.opacity;
+  return {
+    count:
+      typeof count === "number" && Number.isFinite(count)
+        ? Math.round(clamp(count, MIN_SHAPES, MAX_SHAPES))
+        : DEFAULT_COUNT,
+    blur:
+      typeof blur === "number" && Number.isFinite(blur)
+        ? Math.round(clamp(blur, MIN_BLUR, MAX_BLUR))
+        : DEFAULT_BLUR,
+    opacity:
+      typeof opacity === "number" && Number.isFinite(opacity)
+        ? Math.round(clamp(opacity, MIN_OPACITY, MAX_OPACITY))
+        : DEFAULT_OPACITY,
+    random: typeof s.random === "boolean" ? s.random : true,
+  };
+}
+
+// Startup restore: the panel asks on load ("get-settings"), storage answers
+// with one "settings" message. A getAsync failure leaves the panel on its
+// defaults instead of breaking it.
+async function sendSavedSettings(): Promise<void> {
+  let saved: unknown;
+  try {
+    saved = await figma.clientStorage.getAsync(SETTINGS_KEY);
+  } catch (_err) {
+    return; // unreadable storage: keep the current defaults
+  }
+  figma.ui.postMessage({ type: "settings", settings: clampSettings(saved) });
+}
+
+// Persist the parameters of a successful create. Best-effort: a setAsync
+// failure is swallowed here so the create flow never notices.
+async function persistSettings(settings: StoredSettings): Promise<void> {
+  try {
+    await figma.clientStorage.setAsync(SETTINGS_KEY, settings);
+  } catch (_err) {
+    // Storage is a convenience, not a requirement.
+  }
+}
+
+if (figma.editorType === "figma") {
+  figma.showUI(__html__, { width: 280, height: 312 });
+
+  // Mirror the selection into the panel: it names the target and gates the
+  // Create button (plugin precondition: exactly one selected object).
+  const postSelection = (): void => {
+    const selection = figma.currentPage.selection;
+    const single = selection.length === 1;
+    figma.ui.postMessage({
+      type: "selection-changed",
+      selected: selection.length,
+      name: single ? selection[0].name : null,
+    });
+    // Let the panel escalate the replace contract before the user clicks:
+    // true only for a single target that already carries an overlay.
+    figma.ui.postMessage({
+      type: "overlay-exists",
+      exists: single ? findExistingOverlay(selection[0]) !== undefined : false,
+    });
+  };
+  figma.on("selectionchange", postSelection);
+  postSelection();
+
+  figma.ui.onmessage = (msg: PluginMessage) => {
+    if (msg.type === "get-settings") {
+      void sendSavedSettings();
+      return;
+    }
+    // Backstop: only our own panel sends messages, but a rogue type must
+    // never reach the create flow.
     if (msg.type !== "create-blur-gradient") return;
+
+    // Every rejection pairs the canvas toast with a panel message, so the
+    // UI can name the failure in its status line too.
+    const rejectWith = (reason: string): void => {
+      figma.notify(reason);
+      const message: CreateErrorMessage = { type: "create-error", reason };
+      figma.ui.postMessage(message);
+    };
 
     // Never trust the UI: validate and clamp everything here too.
     const count = Math.floor(msg.count);
     if (!Number.isFinite(count) || count < MIN_SHAPES || count > MAX_SHAPES) {
-      figma.notify("Number of shapes must be between " + MIN_SHAPES + " and " + MAX_SHAPES);
+      rejectWith("Number of shapes must be between " + MIN_SHAPES + " and " + MAX_SHAPES);
       return;
     }
     const opacity = Number.isFinite(msg.opacity)
       ? Math.min(1, Math.max(0.01, msg.opacity))
-      : 0.7;
+      : DEFAULT_OPACITY / 100;
     const blur = Number.isFinite(msg.blur) && msg.blur >= 0 ? msg.blur : DEFAULT_BLUR;
 
     try {
       const selection = figma.currentPage.selection;
       if (selection.length !== 1) {
-        figma.notify("Please select exactly one object");
+        rejectWith("Please select exactly one object");
         return;
       }
       const target = selection[0];
@@ -77,16 +208,19 @@ if (figma.editorType === "figma") {
         : target.parent ?? figma.currentPage;
 
       if (parent.type === "INSTANCE" || parent.type === "BOOLEAN_OPERATION") {
-        figma.notify("Cannot add layers inside a " + (parent.type === "INSTANCE" ? "instance" : "boolean group"));
+        rejectWith(
+          parent.type === "INSTANCE"
+            ? "Can't add layers inside an instance — select the frame above it"
+            : "Can't add layers inside a boolean group — select the group itself"
+        );
         return;
       }
 
       // A previous run's overlay is removed first, so repeated clicks update
       // the effect in place instead of stacking duplicate frames. Removing it
       // before computing the insert index keeps the z-order stable.
-      const previous = parent.children.find(
-        (child): child is FrameNode => child.type === "FRAME" && child.name === OVERLAY_NAME
-      );
+      const previous = findExistingOverlay(target);
+      const replaced = previous !== undefined;
       if (previous) previous.remove();
 
       const frame = figma.createFrame();
@@ -100,11 +234,23 @@ if (figma.editorType === "figma") {
         : parent.children.indexOf(target) + 1;
       parent.insertChild(insertIndex, frame);
 
+      // An auto-layout parent repositions and may stretch inserted children
+      // ("fill container" stretches the overlay past the target, "hug"
+      // reshapes the frame): take the overlay out of the layout flow before
+      // placing it, so it lands exactly where geometry says.
+      if ("layoutMode" in parent && parent.layoutMode !== "NONE") {
+        frame.layoutPositioning = "ABSOLUTE";
+      }
+
       if (isFrameTarget) {
         // The overlay is a child of the frame: children live in the frame's
         // own coordinate space, which already absorbs the frame's rotation.
         frame.x = 0;
         frame.y = 0;
+        // Follow the frame if it is resized after generation: SCALE keeps the
+        // overlay fitted to the frame's box instead of freezing at MIN/MIN
+        // and spilling past a smaller frame.
+        frame.constraints = { horizontal: "SCALE", vertical: "SCALE" };
       } else {
         // The overlay and the target share the same parent, so their
         // relativeTransform values use the same reference frame: copying the
@@ -152,9 +298,32 @@ if (figma.editorType === "figma") {
 
       figma.currentPage.selection = created;
       figma.viewport.scrollAndZoomIntoView([frame]);
-      figma.notify(count + (count === 1 ? " blur shape created" : " blur shapes created"));
+      // The create succeeded: remember its parameters (panel units) so the
+      // next run starts where the user left off. Saved on create only —
+      // never on individual input events.
+      void persistSettings({
+        count,
+        blur: Math.round(clamp(blur, MIN_BLUR, MAX_BLUR)),
+        opacity: Math.round(clamp(opacity * 100, MIN_OPACITY, MAX_OPACITY)),
+        random: msg.random === true,
+      });
+      // Tell the user when a previous overlay was actually replaced, since
+      // its hand edits are gone (Undo brings the old overlay back).
+      figma.notify(
+        replaced
+          ? "Replaced the previous overlay — Undo restores it"
+          : count + (count === 1 ? " blur shape created" : " blur shapes created")
+      );
+      // Panel-side acknowledgment, posted last so it lands after the
+      // selection change the create itself triggers.
+      const createdMessage: CreatedMessage = {
+        type: "created",
+        target: target.name,
+        replaced,
+      };
+      figma.ui.postMessage(createdMessage);
     } catch (err) {
-      figma.notify("Plugin error: " + (err instanceof Error ? err.message : String(err)));
+      rejectWith("Plugin error: " + (err instanceof Error ? err.message : String(err)));
     }
   };
 }
