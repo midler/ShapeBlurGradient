@@ -227,6 +227,16 @@
         background: transparent;
       }
 
+      /* The count row rides inline like the slider rows: caption left, the
+         boxed field parked at the row's right end — the value displays'
+         slot. A fourth stacked caption row would not fit the 312px window
+         next to the background row. */
+      .input-with-value input[type="number"] {
+        flex: none;
+        width: 64px;
+        margin-left: auto;
+      }
+
       input[type="range"] {
         -webkit-appearance: none;
         appearance: none;
@@ -301,14 +311,6 @@
         box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg);
       }
 
-      .hint {
-        color: var(--mute);
-        font-weight: 500;
-        font-size: 0.9em;
-        line-height: 13px;
-        margin-top: 0;
-      }
-
       /* Hard-reserved slot like .status: the row stays in the flex flow and
          only its visibility toggles, so showing or hiding the palette preview
          never moves the button or the panel height. */
@@ -317,7 +319,7 @@
         visibility: hidden;
         align-items: center;
         gap: 4px;
-        height: 18px;
+        height: 20px;
         margin: 2px 0 0 24px;
       }
 
@@ -327,7 +329,7 @@
 
       /* Invalid count: the chips and the stop editor step back to an
          illustration — dimmed, and captioned as such by .palette-note — so
-         the fallback never reads as the real output. The 18px slot keeps
+         the fallback never reads as the real output. The 20px slot keeps
          its height in every mode. */
       .palette-preview.pending .chip,
       .palette-preview.pending .stop {
@@ -422,6 +424,47 @@
         outline-color: var(--bg);
       }
 
+      /* Background base row: NONE/SOLID in the same die-cut track as the
+         color modes; the base color itself is a die-cut swatch like the
+         stop pickers, parked at the row's right end (the catalog edge). At
+         NONE the swatch dims and disables — honest gating, and the input
+         stays in the accessibility tree announcing its state. */
+      .bg-row {
+        height: 20px;
+      }
+
+      .bg-row input[type="color"] {
+        flex: none;
+        margin-left: auto;
+        box-sizing: border-box;
+        width: 16px;
+        height: 16px;
+        padding: 0;
+        border: 1px solid var(--fg);
+        border-radius: 2px;
+        background: transparent;
+        cursor: pointer;
+      }
+
+      .bg-row input[type="color"]:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+
+      .bg-row input[type="color"]::-webkit-color-swatch-wrapper {
+        padding: 0;
+      }
+
+      .bg-row input[type="color"]::-webkit-color-swatch {
+        border: none;
+        border-radius: 1px;
+      }
+
+      .bg-row input[type="color"]:focus-visible {
+        outline: 2px solid var(--fg);
+        outline-offset: 2px;
+      }
+
       .palette-note {
         margin-left: auto;
         min-width: 0;
@@ -434,7 +477,7 @@
         line-height: 13px;
       }
 
-      /* CUSTOM stops share the reserved 18px slot: each stop is a die-cut
+      /* CUSTOM stops share the reserved 20px slot: each stop is a die-cut
          swatch the user recolors in place (native color input behind a
          full-ink rim, 2px radius like every chip), flanked by die-cut
          presses that add or remove a stop. 2-6 stops, gated honestly: the
@@ -594,12 +637,14 @@
     <div class="container">
       <h1>Shape Blur Gradient<svg class="specimen-mark" aria-hidden="true" focusable="false" width="46" height="12" viewBox="0 0 46 12"><ellipse cx="6.6" cy="6" rx="6.1" ry="5.3" fill="#EB4747"/><rect x="16.7" y="0.8" width="10.4" height="10.4" fill="#4789EB"/><path d="M35.4 11.2 H45.2 L40.3 0.8 Z" fill="#CAEB47"/></svg></h1>
       <div class="input-group">
-        <label for="count">Number of shapes (1–300):</label>
-        <input id="count" type="number" value="5" min="1" max="300" step="1">
+        <div class="input-with-value">
+          <label for="count">Number of shapes (1–300):</label>
+          <input id="count" type="number" value="5" min="1" max="300" step="1">
+        </div>
       </div>
       <div class="input-group">
         <div class="input-with-value">
-          <label for="blur">Blur amount:</label>
+          <label for="blur" title="0 = a random radius for each shape.">Blur amount:</label>
           <div class="range-wrap">
             <span class="range-cap" aria-hidden="true">0</span>
             <input id="blur" type="range" min="0" max="400" value="150">
@@ -607,7 +652,6 @@
           </div>
           <input id="blur-value" class="value-display" type="text" inputmode="numeric" value="150" maxlength="3" aria-label="Blur value">
         </div>
-        <div class="hint">0 = a random radius for each shape.</div>
       </div>
       <div class="input-group">
         <div class="input-with-value">
@@ -618,6 +662,16 @@
             <span class="range-cap" aria-hidden="true">100</span>
           </div>
           <input id="opacity-value" class="value-display" type="text" inputmode="numeric" value="70%" maxlength="4" aria-label="Opacity value">
+        </div>
+      </div>
+      <div class="input-group">
+        <div class="input-with-value bg-row">
+          <label for="bg-color">Background:</label>
+          <div class="segmented" role="radiogroup" aria-label="Background">
+            <label><input type="radio" name="bg-mode" value="none" checked><span>None</span></label>
+            <label><input type="radio" name="bg-mode" value="solid"><span>Solid</span></label>
+          </div>
+          <input id="bg-color" type="color" value="#F2EFE7" aria-label="Background color" disabled>
         </div>
       </div>
       <div class="checkbox-group">
@@ -669,6 +723,16 @@
       var MAX_STOPS = 6;
       var colorMode = 'random';
       var customStops = ['#EB4747', '#4789EB', '#CAEB47'];
+
+      // Background base under the blurred shapes: NONE keeps the overlay
+      // transparent (the target shows through, the behavior before this
+      // field existed), SOLID paints one base fill — the classic
+      // mesh-gradient look. The hex rides to the plugin in the create
+      // payload (additive "bg") and comes back through saved settings.
+      var BG_DEFAULT = '#F2EFE7';
+      var bgMode = 'none';
+      var bgColor = BG_DEFAULT;
+      var bgColorInput = document.getElementById('bg-color');
 
       // Selection state arrives from code.ts on "selectionchange" and at load.
       var selectionReady = false;
@@ -747,7 +811,7 @@
       // 8. CUSTOM shows the stops themselves — the same die-cut swatches
       // that edit them, labeled "Stop 1 #FF0000" — plus the add/remove
       // presses. An invalid shape count dims whichever branch is showing
-      // and captions it as an illustration; the 18px slot keeps its height
+      // and captions it as an illustration; the 20px slot keeps its height
       // in every state, and hidden or dimmed chips stay out of the a11y
       // tree (dimmed stop inputs are disabled too, so nothing focusable is
       // aria-hidden).
@@ -885,6 +949,9 @@
           mode: colorMode
         };
         if (colorMode === 'custom') payload.colors = customStops.slice();
+        // Additive bg: only SOLID carries it; NONE sends nothing, which the
+        // plugin reads as "keep the overlay transparent".
+        if (bgMode === 'solid') payload.bg = bgColor;
 
         parent.postMessage({ pluginMessage: payload }, '*');
       };
@@ -907,6 +974,38 @@
           renderPalette();
         });
       }
+
+      // One sync path for the background pair, used by the segments and by
+      // settings restore alike. At NONE the swatch disables (honest gating:
+      // the color would do nothing) but stays in the tree announcing its
+      // state; its hex is kept so a return to SOLID restores the pick.
+      function setBg(mode, hex) {
+        bgMode = mode === 'solid' ? 'solid' : 'none';
+        if (typeof hex === 'string' && /^#[0-9A-F]{6}$/.test(hex.toUpperCase())) {
+          bgColor = hex.toUpperCase();
+        }
+        var radios = document.querySelectorAll('input[name="bg-mode"]');
+        for (var bi = 0; bi < radios.length; bi++) {
+          radios[bi].checked = radios[bi].value === bgMode;
+        }
+        bgColorInput.disabled = bgMode !== 'solid';
+        bgColorInput.value = bgColor;
+      }
+
+      var bgRadios = document.querySelectorAll('input[name="bg-mode"]');
+      for (var bj = 0; bj < bgRadios.length; bj++) {
+        bgRadios[bj].addEventListener('change', function (e) {
+          if (!e.target.checked) return;
+          setBg(e.target.value);
+        });
+      }
+
+      // A picked base color is normalized to the catalog form (#RRGGBB) it
+      // will travel and be saved in, exactly like a stop pick.
+      bgColorInput.addEventListener('input', function () {
+        var v = String(bgColorInput.value || '').toUpperCase();
+        if (/^#[0-9A-F]{6}$/.test(v)) bgColor = v;
+      });
 
       // Stop edits live in the preview slot, so one delegated listener per
       // event covers every re-render. A picked color is normalized to the
@@ -1072,6 +1171,20 @@
           }
           if (restored) customStops = restored;
         }
+        // bg: a saved color restores SOLID; "none", anything invalid or
+        // absent — an older build's record — restores NONE (the plugin
+        // already clamps, so this is a backstop). Every settings record
+        // fully determines the background state.
+        if (s.bg === 'none' || typeof s.bg !== 'string') {
+          setBg('none');
+        } else {
+          var bgSaved = s.bg.toUpperCase();
+          if (/^#[0-9A-F]{6}$/.test(bgSaved)) {
+            setBg('solid', bgSaved);
+          } else if (/^#[0-9A-F]{3}$/.test(bgSaved)) {
+            setBg('solid', '#' + bgSaved[1] + bgSaved[1] + bgSaved[2] + bgSaved[2] + bgSaved[3] + bgSaved[3]);
+          }
+        }
         transientStatus = null; // settings application legitimately overwrites
         syncBlurControls();
         syncOpacityControls();
@@ -1082,6 +1195,7 @@
       validateCount();
       syncBlurControls();
       syncOpacityControls();
+      setBg('none');
 
       // Ask the plugin for the settings saved on the last successful create.
       // It answers with one clamped {type:'settings'} message, or stays

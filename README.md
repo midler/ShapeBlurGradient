@@ -20,6 +20,7 @@ Generate soft, layered gradients out of blurred standard shapes (circles, square
    - Blur amount (0 picks a random radius per shape)
    - Opacity
    - Colors: Random, Palette (evenly spaced hues, previewed in the UI), or Custom (2–6 color stops, previewed in the UI)
+   - Background: None (the overlay stays transparent) or Solid (one base fill under the shapes)
 4. Click **Create Effect** — an overlay named "Blur Gradient" appears on top of the selection.
 
 Note: the overlay is not created inside instances or boolean groups.

@@ -26,6 +26,10 @@ interface CreateMessage {
   // a legacy panel: the random boolean then decides, exactly as before.
   mode?: "random" | "palette" | "custom";
   colors?: string[];
+  // Versioned-additive (owner-authorized): optional background base for the
+  // overlay frame, a hex string like the CUSTOM stops. Absent, "none" or
+  // anything invalid leaves the overlay transparent, exactly as before.
+  bg?: string;
 }
 
 // The panel cannot touch clientStorage: it asks on load, the plugin answers.
@@ -62,6 +66,9 @@ interface StoredSettings {
   random: boolean;
   mode?: "random" | "palette" | "custom";
   colors?: string[];
+  // Additive: the background base of the last create, normalized to
+  // "#RRGGBB", or absent for NONE (records saved by older builds).
+  bg?: string;
 }
 
 // HSL -> RGB. h in degrees, s and l in [0, 1].
@@ -110,6 +117,20 @@ function normalizeHexColors(colors: unknown): string[] | null {
     out.push("#" + full.toUpperCase());
   }
   return out;
+}
+
+// One hex color for the additive background base: the same shape language
+// as the stop list, normalized to "#RRGGBB", or null when it is not a
+// color. Kept alongside normalizeHexColors so the stop-list path itself is
+// untouched.
+function normalizeHexColor(color: unknown): string | null {
+  if (typeof color !== "string" || !HEX_COLOR.test(color)) return null;
+  const body = color.startsWith("#") ? color.slice(1) : color;
+  const full =
+    body.length === 3
+      ? body[0] + body[0] + body[1] + body[1] + body[2] + body[2]
+      : body;
+  return "#" + full.toUpperCase();
 }
 
 function hexToRgb(hex: string): RGB {
@@ -178,6 +199,13 @@ function clampSettings(raw: unknown): StoredSettings {
   }
   const colors = normalizeHexColors(s.colors);
   if (colors) clamped.colors = colors;
+  // bg rides only when it is a real color; "none", missing or corrupt
+  // restores as NONE — the overlay then simply stays transparent, the
+  // behavior every pre-background record already had.
+  if (typeof s.bg === "string" && s.bg !== "none") {
+    const bg = normalizeHexColor(s.bg);
+    if (bg) clamped.bg = bg;
+  }
   return clamped;
 }
 
@@ -275,6 +303,10 @@ if (figma.editorType === "figma") {
       ? "random"
       : "palette";
     const colorsFallback = mode === "custom" && stops === null;
+    // Background base (additive): a valid hex paints one SOLID fill under
+    // the shapes; "none", absent or corrupt keeps the fills empty, which is
+    // byte-for-byte the pre-background behavior.
+    const bgPaint = normalizeHexColor(msg.bg);
 
     try {
       const selection = figma.currentPage.selection;
@@ -308,7 +340,7 @@ if (figma.editorType === "figma") {
 
       const frame = figma.createFrame();
       frame.name = OVERLAY_NAME;
-      frame.fills = [];
+      frame.fills = bgPaint ? [{ type: "SOLID", color: hexToRgb(bgPaint) }] : [];
       frame.clipsContent = true;
       frame.resize(target.width, target.height);
 
@@ -396,6 +428,7 @@ if (figma.editorType === "figma") {
         random: msg.random === true,
         mode: usedMode,
         ...(draftStops ? { colors: draftStops } : {}),
+        ...(bgPaint ? { bg: bgPaint } : {}),
       });
       // Tell the user when a previous overlay was actually replaced, since
       // its hand edits are gone (Undo brings the old overlay back).
