@@ -13,6 +13,7 @@ const DEFAULT_BLUR = 150;
 const DEFAULT_OPACITY = 70; // panel units: percent
 const SETTINGS_KEY = "settings";
 const SHAPE_TYPES = ["ELLIPSE", "RECTANGLE", "TRIANGLE"] as const;
+const COLOR_MODES = ["random", "palette", "custom"];
 
 interface CreateMessage {
   type: "create-blur-gradient";
@@ -20,6 +21,11 @@ interface CreateMessage {
   blur: number;
   opacity: number;
   random: boolean;
+  // Versioned-additive (owner-authorized, see DESIGN.md): mode, when present,
+  // decides the coloring; colors carries the CUSTOM stops. Both absent means
+  // a legacy panel: the random boolean then decides, exactly as before.
+  mode?: "random" | "palette" | "custom";
+  colors?: string[];
 }
 
 // The panel cannot touch clientStorage: it asks on load, the plugin answers.
@@ -35,6 +41,9 @@ interface CreatedMessage {
   type: "created";
   target: string;
   replaced: boolean;
+  // Additive: true when CUSTOM colors were invalid and the even palette was
+  // used instead, so the panel can name the substitution in its status line.
+  colorsFallback?: boolean;
 }
 
 interface CreateErrorMessage {
@@ -43,11 +52,16 @@ interface CreateErrorMessage {
 }
 
 // Saved between runs, in the panel's own units (opacity in percent).
+// mode/colors are additive and absent in settings saved by older builds;
+// random stays as the legacy mirror ("random" on/off) so old records and
+// old restores keep working unchanged.
 interface StoredSettings {
   count: number;
   blur: number;
   opacity: number;
   random: boolean;
+  mode?: "random" | "palette" | "custom";
+  colors?: string[];
 }
 
 // HSL -> RGB. h in degrees, s and l in [0, 1].
@@ -80,6 +94,46 @@ function getPredefinedColor(index: number, total: number): RGB {
   return hslToRgb((index / total) * 360, 0.8, 0.6);
 }
 
+// CUSTOM stops (additive): hex strings as the panel's stop editor sends
+// them, 3 or 6 digits with or without the leading "#", 2-6 entries. The
+// list is all-or-nothing: one malformed entry invalidates the whole list,
+// and the create falls back to the even palette.
+const HEX_COLOR = /^#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+
+function normalizeHexColors(colors: unknown): string[] | null {
+  if (!Array.isArray(colors) || colors.length < 2 || colors.length > 6) return null;
+  const out: string[] = [];
+  for (const c of colors) {
+    if (typeof c !== "string" || !HEX_COLOR.test(c)) return null;
+    const body = c.startsWith("#") ? c.slice(1) : c;
+    const full = body.length === 3 ? body[0] + body[0] + body[1] + body[1] + body[2] + body[2] : body;
+    out.push("#" + full.toUpperCase());
+  }
+  return out;
+}
+
+function hexToRgb(hex: string): RGB {
+  const n = parseInt(hex.slice(1), 16);
+  return { r: ((n >> 16) & 255) / 255, g: ((n >> 8) & 255) / 255, b: (n & 255) / 255 };
+}
+
+// Shapes take colors interpolated evenly across the stop list by shape
+// index: i/(count-1) lands exactly on each stop when the counts align and
+// lerps between the neighboring stops when they don't. Pure index math, no
+// randomness; stops are ordered as displayed.
+function stopColor(stops: RGB[], index: number, count: number): RGB {
+  if (stops.length === 1 || count <= 1) return stops[0];
+  const f = (index / (count - 1)) * (stops.length - 1);
+  const a = Math.floor(f);
+  const b = Math.min(a + 1, stops.length - 1);
+  const t = f - a;
+  return {
+    r: stops[a].r + (stops[b].r - stops[a].r) * t,
+    g: stops[a].g + (stops[b].g - stops[a].g) * t,
+    b: stops[a].b + (stops[b].b - stops[a].b) * t,
+  };
+}
+
 // A previous run's overlay for this target: a child named "Blur Gradient"
 // inside a frame target, otherwise a sibling of the target above it.
 function findExistingOverlay(target: SceneNode): FrameNode | undefined {
@@ -102,7 +156,7 @@ function clampSettings(raw: unknown): StoredSettings {
   const count = s.count;
   const blur = s.blur;
   const opacity = s.opacity;
-  return {
+  const clamped: StoredSettings = {
     count:
       typeof count === "number" && Number.isFinite(count)
         ? Math.round(clamp(count, MIN_SHAPES, MAX_SHAPES))
@@ -117,6 +171,14 @@ function clampSettings(raw: unknown): StoredSettings {
         : DEFAULT_OPACITY,
     random: typeof s.random === "boolean" ? s.random : true,
   };
+  // Additive fields: kept only when valid, so a record written by an older
+  // build (or a corrupted one) restores as plain legacy settings.
+  if (typeof s.mode === "string" && COLOR_MODES.indexOf(s.mode) !== -1) {
+    clamped.mode = s.mode as StoredSettings["mode"];
+  }
+  const colors = normalizeHexColors(s.colors);
+  if (colors) clamped.colors = colors;
+  return clamped;
 }
 
 // Startup restore: the panel asks on load ("get-settings"), storage answers
@@ -192,6 +254,27 @@ if (figma.editorType === "figma") {
       ? Math.min(1, Math.max(0.01, msg.opacity))
       : DEFAULT_OPACITY / 100;
     const blur = Number.isFinite(msg.blur) && msg.blur >= 0 ? msg.blur : DEFAULT_BLUR;
+
+    // Coloring mode: the additive field wins; its absence is a legacy panel
+    // and the random boolean decides, exactly as before. CUSTOM needs a
+    // valid stop list — any defect falls back to the even palette without
+    // a fuss, and only the created status names the substitution. Colors
+    // are normalized whenever they are valid, whatever the mode, so the
+    // user's draft stops survive a create made in another mode.
+    const mode =
+      msg.mode === "random" || msg.mode === "palette" || msg.mode === "custom"
+        ? msg.mode
+        : msg.random
+        ? "random"
+        : "palette";
+    const draftStops = normalizeHexColors(msg.colors);
+    const stops = mode === "custom" && draftStops ? draftStops.map(hexToRgb) : null;
+    const usedMode: "random" | "palette" | "custom" = stops
+      ? "custom"
+      : mode === "random"
+      ? "random"
+      : "palette";
+    const colorsFallback = mode === "custom" && stops === null;
 
     try {
       const selection = figma.currentPage.selection;
@@ -283,7 +366,12 @@ if (figma.editorType === "figma") {
         shape.y = Math.random() * Math.max(0, target.height - size);
         shape.fills = [{
           type: "SOLID",
-          color: msg.random ? getRandomColor() : getPredefinedColor(i, count),
+          color:
+            usedMode === "custom" && stops
+              ? stopColor(stops, i, count)
+              : usedMode === "random"
+              ? getRandomColor()
+              : getPredefinedColor(i, count),
           opacity: opacity
         }];
         shape.effects = [{
@@ -306,6 +394,8 @@ if (figma.editorType === "figma") {
         blur: Math.round(clamp(blur, MIN_BLUR, MAX_BLUR)),
         opacity: Math.round(clamp(opacity * 100, MIN_OPACITY, MAX_OPACITY)),
         random: msg.random === true,
+        mode: usedMode,
+        ...(draftStops ? { colors: draftStops } : {}),
       });
       // Tell the user when a previous overlay was actually replaced, since
       // its hand edits are gone (Undo brings the old overlay back).
@@ -320,6 +410,7 @@ if (figma.editorType === "figma") {
         type: "created",
         target: target.name,
         replaced,
+        ...(colorsFallback ? { colorsFallback: true } : {}),
       };
       figma.ui.postMessage(createdMessage);
     } catch (err) {

@@ -325,10 +325,12 @@
         visibility: visible;
       }
 
-      /* Invalid count: the chips step back to an illustration — dimmed, and
-         captioned as such by .palette-note — so the 5-chip fallback never
-         reads as the real palette. The 18px slot keeps its height. */
-      .palette-preview.pending .chip {
+      /* Invalid count: the chips and the stop editor step back to an
+         illustration — dimmed, and captioned as such by .palette-note — so
+         the fallback never reads as the real output. The 18px slot keeps
+         its height in every mode. */
+      .palette-preview.pending .chip,
+      .palette-preview.pending .stop {
         opacity: 0.4;
       }
 
@@ -347,41 +349,46 @@
         margin: 1px 0 0 0;
       }
 
-      /* Drawn checkbox: a die-cut box that fills with ink and carries a
-         paper check. Still the native input — appearance only. */
-      input[type="checkbox"] {
-        margin: 0 8px 0 0;
-        appearance: none;
-        -webkit-appearance: none;
-        position: relative;
-        width: 16px;
-        height: 16px;
+      /* Three-way mode control in the checkbox's old slot: one die-cut
+         track, segments split by ink rules. The checked segment is a
+         full-ink field carrying paper caps (the press's own vocabulary),
+         the others stay ink caps on paper with the raised well on hover.
+         Still native radios underneath — appearance only, so the group
+         keeps its keyboard arrow behavior. The track is exactly the 16px
+         the checkbox was, so the slot and everything below it stay put. */
+      .segmented {
+        display: flex;
+        align-items: stretch;
         flex: none;
+        height: 16px;
         box-sizing: border-box;
-        border: 2px solid var(--fg);
+        border: 1px solid var(--fg);
         border-radius: 2px;
-        background: transparent;
-        cursor: pointer;
-        transition: background-color 90ms steps(2, end);
+        overflow: hidden;
       }
 
-      input[type="checkbox"]:checked {
-        background: var(--fg);
+      .segmented label {
+        position: relative;
+        display: flex;
       }
 
-      input[type="checkbox"]:checked::after {
-        content: "";
+      .segmented label + label {
+        border-left: 1px solid var(--fg);
+      }
+
+      .segmented input {
         position: absolute;
-        left: 2.5px;
-        top: 3.5px;
-        width: 7px;
-        height: 4px;
-        border-left: 2px solid var(--bg);
-        border-bottom: 2px solid var(--bg);
-        transform: rotate(-45deg);
+        margin: 0;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+        pointer-events: none;
       }
 
-      .checkbox-group label {
+      .segmented span {
+        display: flex;
+        align-items: center;
+        padding: 0 7px;
         color: var(--fg);
         font-family: 'Anton', 'Archivo', 'Segoe UI', system-ui, Arial, sans-serif;
         font-weight: 400;
@@ -390,6 +397,29 @@
         letter-spacing: 0.05em;
         text-transform: uppercase;
         white-space: nowrap;
+        cursor: pointer;
+        user-select: none;
+        transition: background-color 90ms steps(2, end), color 90ms steps(2, end);
+      }
+
+      .segmented input:not(:checked) + span:hover {
+        background: var(--field-bg);
+      }
+
+      .segmented input:checked + span {
+        background: var(--fg);
+        color: var(--bg);
+      }
+
+      /* Focus rides the segment: ink on paper segments, paper on the ink
+         field, always inside the track so the row never grows. */
+      .segmented input:focus-visible + span {
+        outline: 2px solid var(--fg);
+        outline-offset: -3px;
+      }
+
+      .segmented input:focus-visible:checked + span {
+        outline-color: var(--bg);
       }
 
       .palette-note {
@@ -404,7 +434,67 @@
         line-height: 13px;
       }
 
-      input[type="checkbox"]:focus-visible {
+      /* CUSTOM stops share the reserved 18px slot: each stop is a die-cut
+         swatch the user recolors in place (native color input behind a
+         full-ink rim, 2px radius like every chip), flanked by die-cut
+         presses that add or remove a stop. 2-6 stops, gated honestly: the
+         presses disable at the bounds like any blocked control. The marks
+         are drawn, not typed — no unicode glyph stands in for an icon. */
+      .palette-preview input[type="color"].stop {
+        flex: none;
+        box-sizing: border-box;
+        width: 16px;
+        height: 16px;
+        padding: 0;
+        border: 1px solid var(--fg);
+        border-radius: 2px;
+        background: transparent;
+        cursor: pointer;
+      }
+
+      .palette-preview input[type="color"].stop::-webkit-color-swatch-wrapper {
+        padding: 0;
+      }
+
+      .palette-preview input[type="color"].stop::-webkit-color-swatch {
+        border: none;
+        border-radius: 1px;
+      }
+
+      .palette-preview .stop-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+        box-sizing: border-box;
+        width: 16px;
+        height: 16px;
+        padding: 0;
+        border: 1px solid var(--fg);
+        border-radius: 2px;
+        background: transparent;
+        color: var(--fg);
+        cursor: pointer;
+        transition: background-color 90ms steps(2, end), transform 90ms steps(2, end), opacity 90ms steps(2, end);
+      }
+
+      .palette-preview .stop-btn:hover:not(:disabled) {
+        background: var(--field-bg);
+        box-shadow: none;
+      }
+
+      .palette-preview .stop-btn:active:not(:disabled) {
+        transform: translateY(1px);
+        box-shadow: none;
+      }
+
+      .palette-preview .stop-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .palette-preview input[type="color"].stop:focus-visible,
+      .palette-preview .stop-btn:focus-visible {
         outline: 2px solid var(--fg);
         outline-offset: 2px;
       }
@@ -531,8 +621,11 @@
         </div>
       </div>
       <div class="checkbox-group">
-        <input type="checkbox" id="random" checked>
-        <label for="random">Random colors</label>
+        <div class="segmented" role="radiogroup" aria-label="Colors">
+          <label><input type="radio" name="color-mode" value="random" checked><span>Random</span></label>
+          <label><input type="radio" name="color-mode" value="palette"><span>Palette</span></label>
+          <label><input type="radio" name="color-mode" value="custom"><span>Custom</span></label>
+        </div>
         <span id="palette-note" class="palette-note"></span>
       </div>
       <div id="palette-preview" class="palette-preview"></div>
@@ -553,7 +646,6 @@
       var blurValueDisplay = document.getElementById('blur-value');
       var opacityInput = document.getElementById('opacity');
       var opacityValueDisplay = document.getElementById('opacity-value');
-      var randomCheckbox = document.getElementById('random');
       var palettePreview = document.getElementById('palette-preview');
       var paletteNote = document.getElementById('palette-note');
       var statusMessage = document.getElementById('status-message');
@@ -567,6 +659,16 @@
       var OPACITY_MIN = 10;
       var OPACITY_MAX = 100;
       var NO_SELECTION_TEXT = 'Select a frame, shape or group';
+
+      // Color mode: which segment is on, and the user's own stops for
+      // CUSTOM (2-6 hex strings, defaults borrowed from the sheet's own
+      // specimen hues). Both ride to the plugin in the create payload and
+      // come back through saved settings.
+      var MODES = ['random', 'palette', 'custom'];
+      var MIN_STOPS = 2;
+      var MAX_STOPS = 6;
+      var colorMode = 'random';
+      var customStops = ['#EB4747', '#4789EB', '#CAEB47'];
 
       // Selection state arrives from code.ts on "selectionchange" and at load.
       var selectionReady = false;
@@ -639,48 +741,78 @@
         renderPalette();
       }
 
-      // Chips carry their hue for assistive tech: at a count <= 8 the
-      // preview is the exact evenly spaced palette ("Hue 45°"), above 8 it
-      // is a spread sample ("Sample of hue 45°"). An invalid count dims the
-      // chips and captions them as an illustration — the slot keeps its
-      // height either way, and the hidden chips stay out of the a11y tree.
+      // The preview slot, one branch per mode. RANDOM hides it: the sheet
+      // never claims colors the effect won't use. PALETTE shows the exact
+      // evenly spaced hues for assistive tech ("Hue 45°"), sampled above
+      // 8. CUSTOM shows the stops themselves — the same die-cut swatches
+      // that edit them, labeled "Stop 1 #FF0000" — plus the add/remove
+      // presses. An invalid shape count dims whichever branch is showing
+      // and captions it as an illustration; the 18px slot keeps its height
+      // in every state, and hidden or dimmed chips stay out of the a11y
+      // tree (dimmed stop inputs are disabled too, so nothing focusable is
+      // aria-hidden).
       function renderPalette() {
-        if (randomCheckbox.checked) {
+        var parsed = parseCount();
+        var pending = !parsed.valid;
+        var html = '';
+        var i;
+        if (colorMode === 'random') {
           palettePreview.classList.remove('shown', 'pending');
           paletteNote.textContent = '';
           paletteNote.title = '';
           return;
         }
-        var parsed = parseCount();
-        var pending = !parsed.valid;
-        var total = pending ? 5 : parsed.n;
-        var shown = Math.min(total, 8);
-        var html = '';
-        for (var i = 0; i < shown; i++) {
-          // Spread the shown chips across the whole wheel so the preview reads
-          // like the real effect even when only a sample of the hues fits.
-          var hue = Math.round(i / shown * 360);
-          var fill = ' style="background:hsl(' + hue + ',80%,60%)"></span>';
-          if (pending) {
-            html += '<span class="chip" aria-hidden="true"' + fill;
-          } else if (total > 8) {
-            html += '<span class="chip" role="img" aria-label="Sample of hue ' + hue + '°"' + fill;
-          } else {
-            html += '<span class="chip" role="img" aria-label="Hue ' + hue + '°"' + fill;
+        if (colorMode === 'palette') {
+          var total = pending ? 5 : parsed.n;
+          var shown = Math.min(total, 8);
+          for (i = 0; i < shown; i++) {
+            // Spread the shown chips across the whole wheel so the preview reads
+            // like the real effect even when only a sample of the hues fits.
+            var hue = Math.round(i / shown * 360);
+            var fill = ' style="background:hsl(' + hue + ',80%,60%)"></span>';
+            if (pending) {
+              html += '<span class="chip" aria-hidden="true"' + fill;
+            } else if (total > 8) {
+              html += '<span class="chip" role="img" aria-label="Sample of hue ' + hue + '°"' + fill;
+            } else {
+              html += '<span class="chip" role="img" aria-label="Hue ' + hue + '°"' + fill;
+            }
           }
+          palettePreview.innerHTML = html;
+          palettePreview.classList.add('shown');
+          palettePreview.classList.toggle('pending', pending);
+          if (pending) {
+            paletteNote.textContent = 'Illustrative preview';
+            paletteNote.title = 'Palette preview is illustrative until the shape count is valid';
+          } else if (total > 8) {
+            paletteNote.textContent = '8 of ' + total + ' evenly spaced hues';
+            paletteNote.title = paletteNote.textContent;
+          } else {
+            paletteNote.textContent = 'All ' + total + ' evenly spaced hues';
+            paletteNote.title = paletteNote.textContent;
+          }
+          return;
         }
+        for (i = 0; i < customStops.length; i++) {
+          html += '<input type="color" class="stop" data-index="' + i + '" value="' + customStops[i] + '"' +
+            ' role="img" aria-label="Stop ' + (i + 1) + ' ' + customStops[i] + '"' +
+            (pending ? ' disabled aria-hidden="true" tabindex="-1"' : '') + '>';
+        }
+        html += '<button type="button" class="stop-btn" id="stop-add" aria-label="Add color stop"' +
+          (customStops.length >= MAX_STOPS || pending ? ' disabled' : '') + '>' +
+          '<svg aria-hidden="true" focusable="false" width="8" height="8" viewBox="0 0 8 8"><path d="M4 1v6M1 4h6" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button>';
+        html += '<button type="button" class="stop-btn" id="stop-remove" aria-label="Remove color stop"' +
+          (customStops.length <= MIN_STOPS || pending ? ' disabled' : '') + '>' +
+          '<svg aria-hidden="true" focusable="false" width="8" height="8" viewBox="0 0 8 8"><path d="M1 4h6" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button>';
         palettePreview.innerHTML = html;
         palettePreview.classList.add('shown');
         palettePreview.classList.toggle('pending', pending);
         if (pending) {
           paletteNote.textContent = 'Illustrative preview';
           paletteNote.title = 'Palette preview is illustrative until the shape count is valid';
-        } else if (total > 8) {
-          paletteNote.textContent = '8 of ' + total + ' evenly spaced hues';
-          paletteNote.title = paletteNote.textContent;
         } else {
-          paletteNote.textContent = 'All ' + total + ' evenly spaced hues';
-          paletteNote.title = paletteNote.textContent;
+          paletteNote.textContent = customStops.length + ' of ' + MAX_STOPS + ' stops';
+          paletteNote.title = 'Custom stops — ' + customStops.length + ' of ' + MAX_STOPS;
         }
       }
 
@@ -697,8 +829,12 @@
           return;
         }
         if (msg.type === 'created') {
+          // Additive colorsFallback: the plugin used the even palette
+          // because the custom stops were invalid — named here, never silent.
           transientStatus = {
-            text: (msg.replaced ? 'Replaced on ' : 'Created on ') + msg.target + ' — Undo reverts'
+            text: (msg.replaced ? 'Replaced on ' : 'Created on ') + msg.target +
+              (msg.colorsFallback ? ' — Custom colors invalid — used even palette' : '') +
+              ' — Undo reverts'
           };
           updateStatus();
           return;
@@ -737,21 +873,80 @@
         var count = parsed.n;
         var blur = parseInt(blurInput.value, 10);
         var opacity = parseInt(opacityInput.value, 10) / 100;
-        var random = randomCheckbox.checked;
+        // Versioned-additive payload: mode always rides along; random keeps
+        // mirroring it so a legacy plugin build reads the payload unchanged.
+        // colors rides only in CUSTOM, where the editor guarantees 2-6.
+        var payload = {
+          type: 'create-blur-gradient',
+          count: count,
+          blur: blur,
+          opacity: opacity,
+          random: colorMode === 'random',
+          mode: colorMode
+        };
+        if (colorMode === 'custom') payload.colors = customStops.slice();
 
-        parent.postMessage({
-          pluginMessage: {
-            type: 'create-blur-gradient',
-            count: count,
-            blur: blur,
-            opacity: opacity,
-            random: random
-          }
-        }, '*');
+        parent.postMessage({ pluginMessage: payload }, '*');
       };
 
       countInput.addEventListener('input', validateCount);
-      randomCheckbox.addEventListener('change', renderPalette);
+
+      // Mode segments: native radios, so arrows already move the selection.
+      function setMode(mode) {
+        var el = document.querySelector('input[name="color-mode"][value="' + mode + '"]');
+        if (!el) return;
+        el.checked = true;
+        colorMode = mode;
+      }
+
+      var modeRadios = document.querySelectorAll('input[name="color-mode"]');
+      for (var m = 0; m < modeRadios.length; m++) {
+        modeRadios[m].addEventListener('change', function (e) {
+          if (!e.target.checked) return;
+          colorMode = e.target.value;
+          renderPalette();
+        });
+      }
+
+      // Stop edits live in the preview slot, so one delegated listener per
+      // event covers every re-render. A picked color is normalized to the
+      // catalog form (#RRGGBB) it will travel and be saved in.
+      palettePreview.addEventListener('input', function (e) {
+        var el = e.target;
+        if (!el || el.tagName !== 'INPUT' || el.className !== 'stop') return;
+        var i = Number(el.getAttribute('data-index'));
+        var v = String(el.value || '').toUpperCase();
+        if (!(i >= 0 && i < customStops.length) || !/^#[0-9A-F]{6}$/.test(v)) return;
+        customStops[i] = v;
+        el.setAttribute('aria-label', 'Stop ' + (i + 1) + ' ' + v);
+      });
+
+      // A new stop continues the gradient: it takes the midpoint of the
+      // last two stops, so the extended ramp stays in the same family.
+      function midStop(a, b) {
+        var mix = '';
+        for (var k = 1; k < 6; k += 2) {
+          var mid = Math.round((parseInt(a.slice(k, k + 2), 16) + parseInt(b.slice(k, k + 2), 16)) / 2);
+          mix += ('0' + mid.toString(16)).slice(-2).toUpperCase();
+        }
+        return '#' + mix;
+      }
+
+      palettePreview.addEventListener('click', function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest('.stop-btn') : null;
+        if (!btn || btn.disabled) return;
+        if (btn.id === 'stop-add' && customStops.length < MAX_STOPS) {
+          customStops.push(midStop(customStops[customStops.length - 2], customStops[customStops.length - 1]));
+          renderPalette();
+        } else if (btn.id === 'stop-remove' && customStops.length > MIN_STOPS) {
+          customStops.pop();
+          renderPalette();
+        } else {
+          return;
+        }
+        var again = document.getElementById(btn.id); // keep keyboard focus on the press
+        if (again && !again.disabled) again.focus();
+      });
 
       // One sync path per slider pair: the inline field mirrors the slider
       // and the painted fill follows the thumb. Used by drag, typing and
@@ -842,7 +1037,10 @@
       // on the plugin side). Applied through the same sync paths as manual
       // input, so sliders, value fields, range fills, the status line and
       // the palette preview all follow. Unknown or invalid fields keep the
-      // current defaults.
+      // current defaults. mode rides when present; a record saved by an
+      // older build has none, and its random boolean maps onto the two
+      // modes it used to toggle. Restored stops are validated entry by
+      // entry before they replace the editor's list.
       function applySettings(s) {
         if (!s || typeof s !== 'object') return;
         if (typeof s.count === 'number' && s.count >= MIN_COUNT && s.count <= MAX_COUNT) {
@@ -854,8 +1052,25 @@
         if (typeof s.opacity === 'number' && s.opacity >= OPACITY_MIN && s.opacity <= OPACITY_MAX) {
           opacityInput.value = String(Math.round(s.opacity));
         }
-        if (typeof s.random === 'boolean') {
-          randomCheckbox.checked = s.random;
+        if (typeof s.mode === 'string' && MODES.indexOf(s.mode) !== -1) {
+          setMode(s.mode);
+        } else if (typeof s.random === 'boolean') {
+          setMode(s.random ? 'random' : 'palette');
+        }
+        if (Array.isArray(s.colors) && s.colors.length >= MIN_STOPS && s.colors.length <= MAX_STOPS) {
+          var restored = [];
+          for (var i = 0; i < s.colors.length; i++) {
+            var hex = typeof s.colors[i] === 'string' ? s.colors[i].toUpperCase() : '';
+            if (/^#[0-9A-F]{6}$/.test(hex)) {
+              restored.push(hex);
+            } else if (/^#[0-9A-F]{3}$/.test(hex)) {
+              restored.push('#' + hex[1] + hex[1] + hex[2] + hex[2] + hex[3] + hex[3]);
+            } else {
+              restored = null;
+              break;
+            }
+          }
+          if (restored) customStops = restored;
         }
         transientStatus = null; // settings application legitimately overwrites
         syncBlurControls();

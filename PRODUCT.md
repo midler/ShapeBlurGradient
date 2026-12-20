@@ -25,7 +25,7 @@ Runs inside Figma Desktop or Web on the current selection (frame, shape, image, 
 ## Capabilities and Constraints
 
 - 1-300 shapes per overlay; blur amount 0-400 (0 = a random radius per shape); opacity 10-100%.
-- Random colors (HSL, s 0.8 / l 0.6) or an evenly spaced hue palette previewed in the UI.
+- Random colors (HSL, s 0.8 / l 0.6), an evenly spaced hue palette, or 2-6 custom color stops (interpolated evenly across the shapes) previewed in the UI.
 - The overlay is a frame named "Blur Gradient" placed inside a selected frame, or as a sibling above any other node.
 - Cannot insert inside instances or boolean groups.
 - Editor: Figma only (editorType figma, documentAccess dynamic-page). No network access.

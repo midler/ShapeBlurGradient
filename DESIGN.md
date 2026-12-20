@@ -76,6 +76,15 @@ components:
     backgroundColor: "runtime hsl(hue, 80%, 60%)"
     rounded: "{rounded.chip}"
     size: "16x16 + 1px ink rim"
+  segmented-mode:
+    backgroundColor: "transparent; checked segment {colors.letterpress-ink}"
+    textColor: "{colors.letterpress-ink}; checked segment {colors.bone-paper}"
+    rounded: "{rounded.chip}"
+    size: "3 segments in the checkbox's 16px row slot"
+  stop-swatch:
+    backgroundColor: "user hex (native color input)"
+    rounded: "{rounded.chip}"
+    size: "16x16 + 1px ink rim"
 ---
 
 # Design System: Shape Blur Gradient
@@ -90,7 +99,7 @@ The world is deliberately decoupled from Figma's injected --figma-color-* values
 **Key Characteristics:**
 - Two inks only - letterpress black and bone paper - plus full-strength specimen swatches borrowed from the product's own output hues.
 - Two type voices: Anton poster caps for everything that names (title, labels, CTA), Archivo for everything that counts and explains (values, hints, statuses), embedded as woff2 data URIs (manifest has networkAccess: none).
-- Die-cut print language: hard 1px/1.5px ink rims, square chips and thumbs, a drawn checkbox, no shadows, no glows, no gradient chrome.
+- Die-cut print language: hard 1px/1.5px ink rims, square chips, thumbs and mode segments, no shadows, no glows, no gradient chrome.
 - One hairline seam divides the setup zone from the output zone; the CTA is the single loudest mass.
 
 ## Colors
@@ -135,17 +144,25 @@ Fixed 280x312 iframe; content column 252px; container padding 14/14/12; 8px flex
 No shadows, no glows, no gradient chrome - anywhere. Depth is print depth: rims, weight, wells. The one depth move permitted is the press's inner paper keyline on hover (2px inset ring in the ground color); pressed state keeps the incumbent 1px translate.
 
 ## Shapes
-Die-cut geometry: 2px radii on chips, thumbs, checkbox and value boxes; 3px on fields and the press. Slider thumbs are 14px ink squares with a 2px ground-colored keyline (the die-cut gap), never circles, never shadowed. The checkbox is drawn (appearance: none): a 2px ink rim that fills with ink and stamps a paper check. The specimen mark is the only organic geometry - three crisp shapes (ellipse, rectangle, triangle) in the effect's own hues, outlined by nothing, aria-hidden.
+Die-cut geometry: 2px radii on chips, thumbs, mode segments and value boxes; 3px on fields and the press. Slider thumbs are 14px ink squares with a 2px ground-colored keyline (the die-cut gap), never circles, never shadowed. The color-mode control is a segmented track over native radios (appearance only): the checked segment fills with ink and carries paper caps; the custom stop editor recolors die-cut swatches in place behind a 1px ink rim. The specimen mark is the only organic geometry - three crisp shapes (ellipse, rectangle, triangle) in the effect's own hues, outlined by nothing, aria-hidden.
 
 ## Components
 - **Press (primary button)** - the single loudest mass: full ink board, Anton caps 15px, letter-spacing 0.045em. Hover stamps an inner 2px ground-color keyline; active translates 1px and drops the keyline; disabled stays opacity .5 (honest gating); focus-visible is a 2px ink outline offset 2px.
 - **Number input** - transparent paper field, 1.5px ink rim, 26px tall, Archivo 600 tabular value; hover/focus fills the raised well, focus doubles the rim via 1px box-shadow; invalid takes vermilion rim + ring and clears the well.
 - **Value display** - 34x20 inline entry with a reserved 1px transparent rim (hover rim -> hairline step, focus rim -> ink + well); a rejected edit flashes the amber rim for ~600ms with no layout movement.
 - **Range slider** - 4px track, ink fill on hairline rest, square 14px die-cut thumb, hover scale 1.15 (90ms machine step, never a soft ease); focus rings are ground-gap + ink.
-- **Checkbox** - drawn die-cut box as described under Shapes; label in Anton caps.
+- **Segmented mode control** - RANDOM / PALETTE / CUSTOM in the checkbox's old row: one die-cut track at exactly the checkbox's 16px, segments split by ink rules. The checked segment is a full-ink field with paper caps (the press's vocabulary); unselected segments stay ink caps on paper with the raised well on hover. Native radios underneath keep the keyboard arrows; focus is a 2px ring inside the segment (ink on paper, paper on the ink field). No new rows: the slot is exact, the CTA never moves. The track is deliberately flush - at a 16px height an 8px inset is unreachable, and padding the caps away from the rim would shrink them below legibility - accepted as the second documented detector exception alongside the fine print ([cramped-padding] on the track; the accepted [tiny-text] is the 10.26px hint).
+- **Custom stop editor** - the reserved 18px preview slot in CUSTOM mode: 2-6 die-cut 16x16 swatches the user recolors in place (native color input behind a 1px full-ink rim, 2px radius), flanked by 16px die-cut +/− presses with drawn marks (no unicode glyphs). Min 2, max 6, gated honestly - the presses disable at the bounds at opacity .5; a new stop takes the midpoint of the last two, so the ramp stays in its family. An invalid shape count dims the editor into the "Illustrative preview" state and disables it, like every chip branch.
 - **Chip (specimen swatch)** - 16x16 runtime-hue square with 1px full-ink rim, 2px radius; invalid count dims the row to 0.4 opacity behind the "Illustrative preview" caption; the 18px slot is hard-reserved.
 - **Status block** - hard-reserved 28px text zone behind the hairline seam with one polite aria-live region; error 600 vermilion, warning 600 amber, fine print 9.6px sized to never truncate.
 - **Specimen mark** - the signature: ellipse, rectangle, triangle in the output's hues riding the title line's right end; aria-hidden, decorative, never separated from the title.
+
+### Color modes (additive pass, owner-authorized)
+The random checkbox's two states became three segments, by owner request ("can't I choose my own colors?"). Semantics:
+- **RANDOM** - the preview slot hides, as the checkbox showed nothing when checked; shapes take fully random HSL. Default mode: new users, and legacy records with `random: true`, restore to it.
+- **PALETTE** - the slot shows the exact evenly spaced hues (sampled above 8 shapes); legacy records with `random: false` restore to it.
+- **CUSTOM** - the slot becomes the stop editor; shapes take colors interpolated evenly across the stop list by shape index (i/(count-1) mapped onto the stops, lerping between neighbors when shape count ≠ stop count; stops ordered as displayed). Stops travel as 2-6 hex strings, normalized to `#RRGGBB`.
+- **Payload and status contract (versioned-additive; ids and all other copy frozen):** create gains optional `mode` ("random" | "palette" | "custom") and `colors`; a payload without them is a legacy panel and the random boolean decides, byte-for-byte as before. Invalid or missing colors in CUSTOM fall back silently to the even palette - only the created status names it ("Custom colors invalid — used even palette", carried by the additive `colorsFallback` flag on created). Settings persistence saves and restores mode and colors; unknown or invalid fields restore as legacy. The two-ink rule holds for the new control: segments, track and presses are ink-on-paper chrome; only the stop swatches carry hue, as content behind ink rims. Vermilion never appears in any of it.
 
 ## Do's and Don'ts
 ### Do:
@@ -159,5 +176,5 @@ Die-cut geometry: 2px radii on chips, thumbs, checkbox and value boxes; 3px on f
 - **Don't** introduce gradient decoration, glass, blur, or glowing edges - the product owns gradients; the chrome is print.
 - **Don't** add shadows or colored glows for depth; depth is rims, wells, and weight.
 - **Don't** spend vermilion outside error, or amber outside change/rollback.
-- **Don't** touch the machine to restyle it: ids, texts, and the create payload stay frozen by the owner (verified byte-identical, md5 4eeb842aa8955c3a2e42330f54ea0258). The script block is no longer hard-frozen: the owner authorizes additive behavioral patches - new behavior added alongside the existing, never restyling or rewriting what is there - and each patch must be verified before it lands by the Node-vm mock regression plus the full 280x312 state matrix in the headless browser.
+- **Don't** touch the machine to restyle it: ids, texts, and the create payload stay frozen by the owner. The script block is no longer hard-frozen: the owner authorizes additive behavioral patches - new behavior added alongside the existing, never restyling or rewriting what is there - and each patch must be verified before it lands by the Node-vm mock regression plus the full 280x312 state matrix in the headless browser. Authorization on record (custom-colors pass, owner request "А цвета больше нельзя выбрать?"): the payload may gain the optional additive fields `mode` and `colors` (2-6 hex stops), created may gain `colorsFallback`, and the RANDOM/PALETTE/CUSTOM segmented control may replace the random checkbox in its exact row slot. Ids and every other copy string stay byte-identical.
 - **Don't** trust document.fonts.check or width probes alone when embedding fonts - verify glyph coverage in the subset (hmtx/name-table dump); a glyph-less face silently renders fallback text.
