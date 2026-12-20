@@ -1,22 +1,28 @@
 # Shape Blur Gradient — Figma Plugin
 
-Generate complex gradients using a set of blurred standard shapes (circles, squares, triangles) inside a selected frame in Figma. The plugin allows you to flexibly control the number of shapes, blur strength, opacity, and color randomness.
+Generate soft, layered gradients out of blurred standard shapes (circles, squares, triangles) placed over any selected object in Figma. Control the number of shapes, blur strength, opacity, and color randomness.
+
+![Example output](docs/example.svg)
 
 ## Features
 - Generates only standard Figma objects: Ellipse, Rectangle, Polygon (triangle)
-- Modern UI for adjusting shape count, blur, opacity, and color randomness
+- The overlay repeats the target exactly: position, size, rotation, and nesting inside groups are preserved
+- Re-running replaces the previous overlay instead of stacking duplicates
+- Input is validated on both sides (1–300 shapes)
 - All shapes remain fully editable after generation
 - No custom paths, blobs, or complex vector contours
 
 ## How to Use
-1. Select a frame or object where you want to create the gradient.
+1. Select any object: a frame, a shape, an image, or a group.
 2. Run the Shape Blur Gradient plugin.
 3. Adjust the parameters in the UI:
-   - Number of shapes
-   - Blur amount
+   - Number of shapes (1–300)
+   - Blur amount (0 picks a random radius per shape)
    - Opacity
-   - Random colors (toggle random or palette)
-4. Click **Create Effect** — the shapes will appear inside the selected frame.
+   - Random colors (off = an evenly spaced hue palette, previewed in the UI)
+4. Click **Create Effect** — an overlay named "Blur Gradient" appears on top of the selection.
+
+Note: the overlay is not created inside instances or boolean groups.
 
 ## Installation & Development
 1. Install dependencies:
@@ -31,17 +37,23 @@ Generate complex gradients using a set of blurred standard shapes (circles, squa
    ```sh
    npm run build
    ```
-3. Load the plugin in Figma via **Plugins > Development > Import plugin from manifest...** and select `manifest.json`.
+3. Lint the sources (ESLint 9, flat config):
+   ```sh
+   npm run lint
+   ```
+4. Load the plugin in Figma via **Plugins > Development > Import plugin from manifest...** and select `manifest.json`.
 
 ## Project Structure
-- `code.ts` — main logic for shape generation and Figma API interaction
-- `ui.html` — modern UI for parameter control
-- `manifest.json` — Figma plugin manifest
+- `code.ts` — main logic: validation, overlay placement, shape generation
+- `ui.html` — parameter UI with palette preview and input validation
+- `manifest.json` — Figma plugin manifest (Figma editor only)
+- `eslint.config.mjs` — ESLint 9 flat config
+- `docs/example.svg` — illustrative example of the effect
 - `package.json`, `tsconfig.json` — build configuration
 
 ## Requirements
-- Node.js and npm
+- Node.js 20+ and npm
 - Figma Desktop or Web
 
 ## License
-MIT
+[MIT](LICENSE)
