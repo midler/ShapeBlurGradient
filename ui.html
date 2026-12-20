@@ -16,6 +16,10 @@
         --field-bg: var(--figma-color-bg-secondary, #23242A);
         --field-border: var(--figma-color-border, #35364A);
         --field-border-hover: var(--figma-color-border-strong, #4A4C63);
+        /* Chip rims: the default border token is near-invisible on both
+           panel backgrounds (1.5:1 dark, 1.2:1 light); strong reads in
+           both (2.1:1 dark, 14:1 light). */
+        --chip-border: var(--figma-color-border-strong, #4A4C63);
         --track: var(--figma-color-border-strong, #35364A);
         --accent: #8EC6FF;
         --error: var(--figma-color-text-danger, #FF7A7A);
@@ -25,7 +29,14 @@
       }
 
       html.figma-light {
-        --hint-text: var(--figma-color-text-secondary, #5F6470);
+        /* Figma's published light text tokens are alpha blacks that miss AA
+           at the panel's sizes (secondary = 4.0:1, tertiary = 2.1:1 on the
+           white panel), so label and hint keep custom same-hue grays — the
+           same escape hatch as --error below. Label sits at 6.25:1, metadata
+           at 4.74:1: distinct roles, both AA, in the lightest pair white
+           allows at 4.5:1. */
+        --label-text: #59616E;
+        --hint-text: #6E7380;
         --accent: #0C7CB3;
         /* Figma's light danger token is too light for 10px text (3.7:1); a
            same-hue darker red keeps the message at AA. */
@@ -103,9 +114,24 @@
         white-space: nowrap;
       }
 
-      .input-with-value input[type="range"] {
+      /* Min/max captions ride inside the slider row on both ends: no new
+         rows, the wrap grows instead of the input. 10px stays in the
+         accepted compact-text class; aria-hidden because the range already
+         exposes min and max to assistive tech. */
+      .range-wrap {
+        display: flex;
         flex-grow: 1;
+        align-items: center;
+        gap: 5px;
         min-width: 40px;
+      }
+
+      .range-cap {
+        flex: none;
+        color: var(--hint-text);
+        font-size: 10px;
+        line-height: 12px;
+        font-variant-numeric: tabular-nums;
       }
 
       /* The value display is a tiny inline input (Figma-native precise
@@ -197,6 +223,14 @@
         background: var(--accent);
         border: 2px solid var(--panel-bg);
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+        transition: transform 0.12s;
+      }
+
+      /* Thumb hover: a ~15% scale via transform — findable feedback with no
+         layout movement. Scoped to the input: a hover on the pseudo-element
+         itself does not register reliably across engines. */
+      input[type="range"]:hover::-webkit-slider-thumb {
+        transform: scale(1.15);
       }
 
       input[type="range"]::-moz-range-track {
@@ -218,6 +252,11 @@
         background: var(--accent);
         border: 2px solid var(--panel-bg);
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+        transition: transform 0.12s;
+      }
+
+      input[type="range"]:hover::-moz-range-thumb {
+        transform: scale(1.2);
       }
 
       input[type="range"]:focus-visible::-webkit-slider-thumb {
@@ -251,11 +290,18 @@
         visibility: visible;
       }
 
+      /* Invalid count: the chips step back to an illustration — dimmed, and
+         captioned as such by .palette-note — so the 5-chip fallback never
+         reads as the real palette. The 18px slot keeps its height. */
+      .palette-preview.pending .chip {
+        opacity: 0.4;
+      }
+
       .palette-preview .chip {
         width: 16px;
         height: 16px;
         border-radius: 4px;
-        border: 1px solid rgba(0, 0, 0, 0.18);
+        border: 1px solid var(--chip-border);
       }
 
       .checkbox-group {
@@ -273,7 +319,8 @@
       }
 
       .checkbox-group label {
-        color: var(--panel-text);
+        /* One label role: this read brighter than the field labels. */
+        color: var(--label-text);
         font-weight: 500;
         font-size: 0.95em;
         white-space: nowrap;
@@ -347,14 +394,19 @@
         font-size: 0.97em;
         font-weight: 700;
         cursor: pointer;
-        transition: box-shadow 0.15s, transform 0.1s, opacity 0.15s;
+        transition: box-shadow 0.15s, transform 0.1s, opacity 0.15s, filter 0.15s;
         width: 100%;
         box-sizing: border-box;
         letter-spacing: 0.01em;
       }
 
+      /* Hover the eye can find: brightness plus a neutral white inset
+         ring. The black drop shadow alone vanished on the dark panel, and
+         colored glows are off-limits; an inset ring moves no geometry. */
       button:hover:not(:disabled) {
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.3);
+        filter: brightness(1.09);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28),
+          0 2px 8px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.3);
       }
 
       button:active:not(:disabled) {
@@ -383,7 +435,11 @@
       <div class="input-group">
         <div class="input-with-value">
           <label for="blur">Blur amount:</label>
-          <input id="blur" type="range" min="0" max="400" value="150">
+          <div class="range-wrap">
+            <span class="range-cap" aria-hidden="true">0</span>
+            <input id="blur" type="range" min="0" max="400" value="150">
+            <span class="range-cap" aria-hidden="true">400</span>
+          </div>
           <input id="blur-value" class="value-display" type="text" inputmode="numeric" value="150" maxlength="3" aria-label="Blur value">
         </div>
         <div class="hint">0 = a random radius for each shape.</div>
@@ -391,7 +447,11 @@
       <div class="input-group">
         <div class="input-with-value">
           <label for="opacity">Opacity:</label>
-          <input id="opacity" type="range" min="10" max="100" value="70">
+          <div class="range-wrap">
+            <span class="range-cap" aria-hidden="true">10</span>
+            <input id="opacity" type="range" min="10" max="100" value="70">
+            <span class="range-cap" aria-hidden="true">100</span>
+          </div>
           <input id="opacity-value" class="value-display" type="text" inputmode="numeric" value="70%" maxlength="4" aria-label="Opacity value">
         </div>
       </div>
@@ -488,26 +548,43 @@
         renderPalette();
       }
 
+      // Chips carry their hue for assistive tech: at a count <= 8 the
+      // preview is the exact evenly spaced palette ("Hue 45°"), above 8 it
+      // is a spread sample ("Sample of hue 45°"). An invalid count dims the
+      // chips and captions them as an illustration — the slot keeps its
+      // height either way, and the hidden chips stay out of the a11y tree.
       function renderPalette() {
         if (randomCheckbox.checked) {
-          palettePreview.classList.remove('shown');
+          palettePreview.classList.remove('shown', 'pending');
           paletteNote.textContent = '';
           paletteNote.title = '';
           return;
         }
         var parsed = parseCount();
-        var total = parsed.valid ? parsed.n : 5;
+        var pending = !parsed.valid;
+        var total = pending ? 5 : parsed.n;
         var shown = Math.min(total, 8);
         var html = '';
         for (var i = 0; i < shown; i++) {
           // Spread the shown chips across the whole wheel so the preview reads
           // like the real effect even when only a sample of the hues fits.
           var hue = Math.round(i / shown * 360);
-          html += '<span class="chip" style="background:hsl(' + hue + ',80%,60%)"></span>';
+          var fill = ' style="background:hsl(' + hue + ',80%,60%)"></span>';
+          if (pending) {
+            html += '<span class="chip" aria-hidden="true"' + fill;
+          } else if (total > 8) {
+            html += '<span class="chip" role="img" aria-label="Sample of hue ' + hue + '°"' + fill;
+          } else {
+            html += '<span class="chip" role="img" aria-label="Hue ' + hue + '°"' + fill;
+          }
         }
         palettePreview.innerHTML = html;
         palettePreview.classList.add('shown');
-        if (total > 8) {
+        palettePreview.classList.toggle('pending', pending);
+        if (pending) {
+          paletteNote.textContent = 'Illustrative preview';
+          paletteNote.title = 'Palette preview is illustrative until the shape count is valid';
+        } else if (total > 8) {
           paletteNote.textContent = '8 of ' + total + ' evenly spaced hues';
           paletteNote.title = paletteNote.textContent;
         } else {
