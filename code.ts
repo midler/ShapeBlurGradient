@@ -69,8 +69,13 @@ if (figma.editorType === "figma") {
         return;
       }
       const target = selection[0];
+      const isFrameTarget = target.type === "FRAME";
+      // A selected frame gets the overlay inside, on top of its content;
+      // any other object gets a sibling overlay right above it.
+      const parent: BaseNode & ChildrenMixin = isFrameTarget
+        ? target
+        : target.parent ?? figma.currentPage;
 
-      const parent = target.parent ?? figma.currentPage;
       if (parent.type === "INSTANCE" || parent.type === "BOOLEAN_OPERATION") {
         figma.notify("Cannot add layers inside a " + (parent.type === "INSTANCE" ? "instance" : "boolean group"));
         return;
@@ -90,17 +95,17 @@ if (figma.editorType === "figma") {
       frame.clipsContent = true;
       frame.resize(target.width, target.height);
 
-      const insertIndex = parent.children.indexOf(target) + 1;
-      if (target.type === "FRAME") {
-        // Children of a frame live in the frame's own coordinate space,
-        // which already absorbs the frame's rotation.
-        frame.x = 0;
-        frame.y = 0;
-      }
-
+      const insertIndex = isFrameTarget
+        ? parent.children.length
+        : parent.children.indexOf(target) + 1;
       parent.insertChild(insertIndex, frame);
 
-      if (target.type !== "FRAME") {
+      if (isFrameTarget) {
+        // The overlay is a child of the frame: children live in the frame's
+        // own coordinate space, which already absorbs the frame's rotation.
+        frame.x = 0;
+        frame.y = 0;
+      } else {
         // The overlay and the target share the same parent, so their
         // relativeTransform values use the same reference frame: copying the
         // target's matrix verbatim lands the overlay exactly on top of it —
