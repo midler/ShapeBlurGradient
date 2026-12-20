@@ -48,6 +48,19 @@ function getPredefinedColor(index: number, total: number): RGB {
 if (figma.editorType === "figma") {
   figma.showUI(__html__, { width: 280, height: 312 });
 
+  // Mirror the selection into the panel: it names the target and gates the
+  // Create button (plugin precondition: exactly one selected object).
+  const postSelection = (): void => {
+    const selection = figma.currentPage.selection;
+    figma.ui.postMessage({
+      type: "selection-changed",
+      selected: selection.length,
+      name: selection.length === 1 ? selection[0].name : null,
+    });
+  };
+  figma.on("selectionchange", postSelection);
+  postSelection();
+
   figma.ui.onmessage = (msg: BlurGradientMessage) => {
     if (msg.type !== "create-blur-gradient") return;
 
@@ -87,6 +100,7 @@ if (figma.editorType === "figma") {
       const previous = parent.children.find(
         (child): child is FrameNode => child.type === "FRAME" && child.name === OVERLAY_NAME
       );
+      const replaced = previous !== undefined;
       if (previous) previous.remove();
 
       const frame = figma.createFrame();
@@ -152,7 +166,13 @@ if (figma.editorType === "figma") {
 
       figma.currentPage.selection = created;
       figma.viewport.scrollAndZoomIntoView([frame]);
-      figma.notify(count + (count === 1 ? " blur shape created" : " blur shapes created"));
+      // Tell the user when a previous overlay was actually replaced, since
+      // its hand edits are gone (Ctrl+Z brings the old overlay back).
+      figma.notify(
+        replaced
+          ? "Replaced the previous overlay — Ctrl+Z restores it"
+          : count + (count === 1 ? " blur shape created" : " blur shapes created")
+      );
     } catch (err) {
       figma.notify("Plugin error: " + (err instanceof Error ? err.message : String(err)));
     }

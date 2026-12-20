@@ -61,14 +61,15 @@
         box-sizing: border-box;
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 8px;
       }
 
       h2 {
         text-align: center;
         font-size: 1.13em;
         font-weight: 800;
-        margin: 2px 0 8px;
+        margin: 2px 0 6px;
+        line-height: 16px;
         letter-spacing: 0.01em;
       }
 
@@ -82,6 +83,7 @@
         margin-bottom: 4px;
         color: var(--label-text);
         font-weight: 500;
+        line-height: 14px;
       }
 
       .input-with-value {
@@ -90,8 +92,18 @@
         gap: 8px;
       }
 
+      /* Slider rows keep their label on the same line: the 312px window has
+         no room for three stacked label rows plus the status block. */
+      .input-with-value label {
+        margin-bottom: 0;
+        margin-right: 0;
+        flex: none;
+        white-space: nowrap;
+      }
+
       .input-with-value input[type="range"] {
         flex-grow: 1;
+        min-width: 40px;
       }
 
       .input-with-value .value-display {
@@ -106,8 +118,9 @@
       input[type="number"] {
         width: 100%;
         box-sizing: border-box;
-        padding: 6px 8px;
+        padding: 5px 8px;
         font: inherit;
+        line-height: 14px;
         border-radius: 5px;
         border: 1px solid var(--field-border);
         background: var(--field-bg);
@@ -191,15 +204,8 @@
       .hint {
         color: var(--hint-text);
         font-size: 0.9em;
-        margin-top: 4px;
-      }
-
-      .field-error {
-        display: none;
-        color: var(--error);
-        font-size: 0.9em;
-        font-weight: 500;
-        margin-top: 4px;
+        line-height: 13px;
+        margin-top: 2px;
       }
 
       .palette-preview {
@@ -227,12 +233,25 @@
         accent-color: var(--accent);
         width: 16px;
         height: 16px;
+        flex: none;
       }
 
       .checkbox-group label {
         color: var(--panel-text);
         font-weight: 500;
         font-size: 0.95em;
+        white-space: nowrap;
+      }
+
+      .palette-note {
+        margin-left: auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--hint-text);
+        font-size: 0.8em;
+        line-height: 13px;
       }
 
       input[type="checkbox"]:focus-visible {
@@ -240,11 +259,38 @@
         outline-offset: 2px;
       }
 
+      /* One hard-reserved block for every "why is Create unavailable" state:
+         the field error overlays it, so showing an error never shifts layout. */
+      .status {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .status-line {
+        color: var(--hint-text);
+        font-size: 0.9em;
+        line-height: 13px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .status-line.error {
+        color: var(--error);
+        font-weight: 500;
+      }
+
+      /* Fine print: kept small so the contract never wraps or truncates,
+         even under wide system fallback fonts. */
+      .status-line.fineprint {
+        font-size: 0.8em;
+      }
+
       .buttons {
         display: flex;
         flex-direction: column;
         gap: 6px;
-        margin-top: 4px;
       }
 
       button {
@@ -254,6 +300,7 @@
         border-radius: 7px;
         padding: 9px 0;
         font: inherit;
+        line-height: 14px;
         font-size: 0.97em;
         font-weight: 700;
         cursor: pointer;
@@ -288,20 +335,19 @@
       <h2>Shape Blur Gradient</h2>
       <div class="input-group">
         <label for="count">Number of shapes (1–300):</label>
-        <input id="count" type="number" value="5" min="1" max="300" step="1" aria-describedby="count-error">
-        <div id="count-error" class="field-error" aria-live="polite">Enter an integer from 1 to 300.</div>
+        <input id="count" type="number" value="5" min="1" max="300" step="1">
       </div>
       <div class="input-group">
-        <label for="blur">Blur amount:</label>
         <div class="input-with-value">
+          <label for="blur">Blur amount:</label>
           <input id="blur" type="range" min="0" max="400" value="150">
           <span id="blur-value" class="value-display">150</span>
         </div>
         <div class="hint">0 = a random radius for each shape.</div>
       </div>
       <div class="input-group">
-        <label for="opacity">Opacity:</label>
         <div class="input-with-value">
+          <label for="opacity">Opacity:</label>
           <input id="opacity" type="range" min="10" max="100" value="70">
           <span id="opacity-value" class="value-display">70%</span>
         </div>
@@ -309,8 +355,13 @@
       <div class="checkbox-group">
         <input type="checkbox" id="random" checked>
         <label for="random">Random colors</label>
+        <span id="palette-note" class="palette-note"></span>
       </div>
       <div id="palette-preview" class="palette-preview"></div>
+      <div class="status">
+        <div id="status-message" class="status-line" aria-live="polite"></div>
+        <div class="status-line fineprint">Replaces the previous overlay — Ctrl+Z restores it</div>
+      </div>
       <div class="buttons">
         <button id="create" type="button">Create Effect</button>
       </div>
@@ -323,11 +374,17 @@
       var opacityValueDisplay = document.getElementById('opacity-value');
       var randomCheckbox = document.getElementById('random');
       var palettePreview = document.getElementById('palette-preview');
-      var countError = document.getElementById('count-error');
+      var paletteNote = document.getElementById('palette-note');
+      var statusMessage = document.getElementById('status-message');
       var createButton = document.getElementById('create');
 
       var MIN_COUNT = 1;
       var MAX_COUNT = 300;
+      var NO_SELECTION_TEXT = 'Select a frame, shape or group';
+
+      // Selection state arrives from code.ts on "selectionchange" and at load.
+      var selectionReady = false;
+      var selectionText = NO_SELECTION_TEXT;
 
       function parseCount() {
         var raw = countInput.value.trim();
@@ -336,17 +393,42 @@
         return { raw: raw, n: valid ? n : 0, valid: valid };
       }
 
-      function validateCount() {
+      function countErrorText(parsed) {
+        return parsed.raw === '' ? 'Enter a number from 1 to 300.' : 'Enter an integer from 1 to 300.';
+      }
+
+      // The status line shows the one thing blocking Create: the field error
+      // first, then the selection state. It never changes the block's height.
+      function updateStatus() {
         var parsed = parseCount();
-        createButton.disabled = !parsed.valid;
-        countInput.classList.toggle('invalid', !parsed.valid && parsed.raw !== '');
-        countError.style.display = (!parsed.valid && parsed.raw !== '') ? 'block' : 'none';
+        if (!parsed.valid) {
+          statusMessage.textContent = countErrorText(parsed);
+          statusMessage.classList.add('error');
+          statusMessage.title = '';
+          countInput.classList.add('invalid');
+          countInput.setAttribute('aria-invalid', 'true');
+          countInput.setAttribute('aria-describedby', 'status-message');
+        } else {
+          countInput.classList.remove('invalid');
+          countInput.removeAttribute('aria-invalid');
+          countInput.removeAttribute('aria-describedby');
+          statusMessage.textContent = selectionText;
+          statusMessage.title = selectionReady ? selectionText : '';
+          statusMessage.classList.remove('error');
+        }
+        createButton.disabled = !parsed.valid || !selectionReady;
+      }
+
+      function validateCount() {
+        updateStatus();
         renderPalette();
       }
 
       function renderPalette() {
         if (randomCheckbox.checked) {
           palettePreview.style.display = 'none';
+          paletteNote.textContent = '';
+          paletteNote.title = '';
           return;
         }
         var parsed = parseCount();
@@ -354,12 +436,37 @@
         var shown = Math.min(total, 8);
         var html = '';
         for (var i = 0; i < shown; i++) {
-          var hue = Math.round(i / total * 360);
+          // Spread the shown chips across the whole wheel so the preview reads
+          // like the real effect even when only a sample of the hues fits.
+          var hue = Math.round(i / shown * 360);
           html += '<span class="chip" style="background:hsl(' + hue + ',80%,60%)"></span>';
         }
         palettePreview.innerHTML = html;
         palettePreview.style.display = 'flex';
+        if (total > 8) {
+          paletteNote.textContent = '8 of ' + total + ' evenly spaced hues';
+          paletteNote.title = paletteNote.textContent;
+        } else {
+          paletteNote.textContent = '';
+          paletteNote.title = '';
+        }
       }
+
+      window.onmessage = function (event) {
+        var msg = event.data && event.data.pluginMessage;
+        if (!msg || msg.type !== 'selection-changed') return;
+        if (msg.selected === 1 && msg.name) {
+          selectionReady = true;
+          selectionText = 'Target: ' + msg.name;
+        } else if (msg.selected > 1) {
+          selectionReady = false;
+          selectionText = 'Select exactly one object';
+        } else {
+          selectionReady = false;
+          selectionText = NO_SELECTION_TEXT;
+        }
+        updateStatus();
+      };
 
       // Keep the painted slider fill in sync with the thumb position.
       function updateRangeFill(input) {
