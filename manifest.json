@@ -3,14 +3,8 @@
   "id": "1517487751291976143",
   "api": "1.0.0",
   "main": "code.js",
-  "capabilities": [],
-  "enableProposedApi": false,
+  "editorType": ["figma"],
   "documentAccess": "dynamic-page",
-  "editorType": [
-    "figma",
-    "figjam",
-    "slides"
-  ],
   "ui": "ui.html",
   "networkAccess": {
     "allowedDomains": [

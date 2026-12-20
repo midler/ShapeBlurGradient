@@ -16,16 +16,12 @@
         font-family: 'Inter', Arial, sans-serif;
         background: #181A20;
         color: #F3F4F6;
-        min-height: 100vh;
-        height: 100vh;
         box-sizing: border-box;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         overflow: hidden;
-        margin: 0;
-        padding: 0;
       }
 
       .container {
@@ -35,14 +31,10 @@
         box-shadow: 0 4px 24px 0 #0004;
         width: 100%;
         max-width: 340px;
-        margin: 0;
         display: flex;
         flex-direction: column;
         gap: 10px;
-        height: auto;
-        min-height: unset;
-        max-height: unset;
-        overflow-y: visible;
+        box-sizing: border-box;
       }
 
       h2 {
@@ -109,6 +101,37 @@
         margin: 0;
       }
 
+      input[type="number"].invalid {
+        border: 1.5px solid #ff7a7a;
+      }
+
+      .hint {
+        color: #8b8fa3;
+        font-size: 0.85em;
+        margin-top: 2px;
+      }
+
+      .field-error {
+        display: none;
+        color: #ff7a7a;
+        font-size: 0.85em;
+        margin-top: 2px;
+      }
+
+      .palette-preview {
+        display: none;
+        align-items: center;
+        gap: 4px;
+        margin-top: 4px;
+      }
+
+      .palette-preview .chip {
+        width: 18px;
+        height: 18px;
+        border-radius: 4px;
+        border: 1px solid #0003;
+      }
+
       .checkbox-group {
         display: flex;
         align-items: center;
@@ -138,28 +161,41 @@
         font-size: 0.97em;
         font-weight: 700;
         cursor: pointer;
-        transition: background 0.2s, transform 0.1s;
+        transition: filter 0.2s, transform 0.1s, opacity 0.2s;
         width: 100%;
         box-sizing: border-box;
         letter-spacing: 0.01em;
       }
 
+      button:hover:not(:disabled) {
+        filter: brightness(1.1);
+      }
 
+      button:active:not(:disabled) {
+        transform: translateY(1px);
+      }
+
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
     </style>
   </head>
   <body>
     <div class="container">
       <h2>Shape Blur Gradient</h2>
       <div class="input-group">
-        <label for="count">Number of shapes:</label>
-        <input id="count" type="number" value="5" min="2" max="300">
+        <label for="count">Number of shapes (1–300):</label>
+        <input id="count" type="number" value="5" min="1" max="300" step="1">
+        <div id="count-error" class="field-error">Enter an integer from 1 to 300.</div>
       </div>
       <div class="input-group">
         <label for="blur">Blur amount:</label>
         <div class="input-with-value">
-          <input id="blur" type="range" min="10" max="400" value="150">
+          <input id="blur" type="range" min="0" max="400" value="150">
           <span id="blur-value" class="value-display">150</span>
         </div>
+        <div class="hint">0 = a random radius for each shape.</div>
       </div>
       <div class="input-group">
         <label for="opacity">Opacity:</label>
@@ -172,49 +208,89 @@
         <input type="checkbox" id="random" checked>
         <label for="random">Random colors</label>
       </div>
+      <div id="palette-preview" class="palette-preview"></div>
       <div class="buttons">
         <button id="create">Create Effect</button>
       </div>
     </div>
     <script>
+      var countInput = document.getElementById('count');
+      var blurInput = document.getElementById('blur');
+      var blurValueDisplay = document.getElementById('blur-value');
+      var opacityInput = document.getElementById('opacity');
+      var opacityValueDisplay = document.getElementById('opacity-value');
+      var randomCheckbox = document.getElementById('random');
+      var palettePreview = document.getElementById('palette-preview');
+      var countError = document.getElementById('count-error');
+      var createButton = document.getElementById('create');
 
-      const countInput = document.getElementById('count');
-      const blurInput = document.getElementById('blur');
-      const blurValueDisplay = document.getElementById('blur-value');
-      const opacityInput = document.getElementById('opacity');
-      const opacityValueDisplay = document.getElementById('opacity-value');
-      const randomCheckbox = document.getElementById('random');
-      document.getElementById('create').onclick = () => {
-        const count = parseInt(document.getElementById('count').value, 10);
-        const blur = parseInt(document.getElementById('blur').value, 10);
-        const opacity = parseInt(document.getElementById('opacity').value, 10) / 100;
-        const random = document.getElementById('random').checked;
+      var MIN_COUNT = 1;
+      var MAX_COUNT = 300;
+
+      function parseCount() {
+        var raw = countInput.value.trim();
+        var n = Number(raw);
+        var valid = raw !== '' && Number.isFinite(n) && Number.isInteger(n) && n >= MIN_COUNT && n <= MAX_COUNT;
+        return { raw: raw, n: valid ? n : 0, valid: valid };
+      }
+
+      function validateCount() {
+        var parsed = parseCount();
+        createButton.disabled = !parsed.valid;
+        countInput.classList.toggle('invalid', !parsed.valid && parsed.raw !== '');
+        countError.style.display = (!parsed.valid && parsed.raw !== '') ? 'block' : 'none';
+        renderPalette();
+      }
+
+      function renderPalette() {
+        if (randomCheckbox.checked) {
+          palettePreview.style.display = 'none';
+          return;
+        }
+        var parsed = parseCount();
+        var total = parsed.valid ? parsed.n : 5;
+        var shown = Math.min(total, 8);
+        var html = '';
+        for (var i = 0; i < shown; i++) {
+          var hue = Math.round(i / total * 360);
+          html += '<span class="chip" style="background:hsl(' + hue + ',80%,60%)"></span>';
+        }
+        palettePreview.innerHTML = html;
+        palettePreview.style.display = 'flex';
+      }
+
+      createButton.onclick = function () {
+        var parsed = parseCount();
+        if (!parsed.valid) return;
+        var count = parsed.n;
+        var blur = parseInt(blurInput.value, 10);
+        var opacity = parseInt(opacityInput.value, 10) / 100;
+        var random = randomCheckbox.checked;
 
         parent.postMessage({
           pluginMessage: {
             type: 'create-blur-gradient',
-            count,
-            blur,
-            opacity,
-            random
+            count: count,
+            blur: blur,
+            opacity: opacity,
+            random: random
           }
-        }, '*')
-      }
+        }, '*');
+      };
 
-      // Initialize display values and set up listeners
-      function updateBlurValue() {
+      countInput.addEventListener('input', validateCount);
+      randomCheckbox.addEventListener('change', renderPalette);
+      blurInput.addEventListener('input', function () {
         blurValueDisplay.textContent = blurInput.value;
-      }
-      function updateOpacityValue() {
+      });
+      opacityInput.addEventListener('input', function () {
         opacityValueDisplay.textContent = opacityInput.value + '%';
-      }
+      });
 
-      blurInput.addEventListener('input', updateBlurValue);
-      opacityInput.addEventListener('input', updateOpacityValue);
-
-      // Initial display
-      updateBlurValue();
-      updateOpacityValue();
+      // Initial state
+      validateCount();
+      blurValueDisplay.textContent = blurInput.value;
+      opacityValueDisplay.textContent = opacityInput.value + '%';
     </script>
   </body>
 </html>
