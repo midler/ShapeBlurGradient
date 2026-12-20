@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs>
+    <filter id="b" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="110"/>
+    </filter>
+    <filter id="b2" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="60"/>
+    </filter>
+  </defs>
+  <rect width="1920" height="1080" fill="#0f1117"/>
+  <g filter="url(#b)">
+    <circle cx="520" cy="380" r="270" fill="#eb4747" opacity="0.75"/>
+    <circle cx="1160" cy="300" r="210" fill="#47eb89" opacity="0.75"/>
+    <circle cx="900" cy="720" r="290" fill="#4789eb" opacity="0.75"/>
+    <circle cx="1580" cy="840" r="190" fill="#48C6EF" opacity="0.7"/>
+  </g>
+  <g filter="url(#b2)">
+    <rect x="1300" y="150" width="260" height="260" fill="#ca47eb" opacity="0.75"/>
+    <polygon points="360,900 620,900 490,660" fill="#caeb47" opacity="0.7"/>
+  </g>
+</svg>

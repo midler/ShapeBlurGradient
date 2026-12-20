@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <filter id="b" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="#181A20"/>
+  <g filter="url(#b)" opacity="0.9">
+    <circle cx="40" cy="44" r="23" fill="#eb4747"/>
+    <circle cx="88" cy="40" r="19" fill="#47eb89"/>
+    <circle cx="60" cy="84" r="25" fill="#4789eb"/>
+    <circle cx="100" cy="92" r="16" fill="#ca47eb"/>
+    <polygon points="16,102 44,102 30,76" fill="#caeb47"/>
+  </g>
+</svg>
