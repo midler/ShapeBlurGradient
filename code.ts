@@ -46,7 +46,7 @@ function getPredefinedColor(index: number, total: number): RGB {
 }
 
 if (figma.editorType === "figma") {
-  figma.showUI(__html__, { width: 420, height: 380 });
+  figma.showUI(__html__, { width: 280, height: 312 });
 
   figma.ui.onmessage = (msg: BlurGradientMessage) => {
     if (msg.type !== "create-blur-gradient") return;

@@ -5,6 +5,34 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Shape Blur Gradient</title>
     <style>
+      :root {
+        /* Figma injects --figma-color-* into the iframe (plus a figma-light or
+           figma-dark class on <html>). The values below are the incumbent
+           palette and apply only when rendered outside Figma. */
+        --panel-bg: var(--figma-color-bg, #181A20);
+        --panel-text: var(--figma-color-text, #F3F4F6);
+        --label-text: var(--figma-color-text-secondary, #B3B6C6);
+        --hint-text: var(--figma-color-text-tertiary, #9297AD);
+        --field-bg: var(--figma-color-bg-secondary, #23242A);
+        --field-border: var(--figma-color-border, #35364A);
+        --field-border-hover: var(--figma-color-border-strong, #4A4C63);
+        --track: var(--figma-color-border-strong, #35364A);
+        --accent: #8EC6FF;
+        --error: var(--figma-color-text-danger, #FF7A7A);
+        --selection: rgba(142, 198, 255, 0.32);
+        color-scheme: dark;
+      }
+
+      html.figma-light {
+        --hint-text: var(--figma-color-text-secondary, #5F6470);
+        --accent: #0C7CB3;
+        /* Figma's light danger token is too light for 10px text (3.7:1); a
+           same-hue darker red keeps the message at AA. */
+        --error: #C0392B;
+        --selection: rgba(12, 124, 179, 0.22);
+        color-scheme: light;
+      }
+
       html,
       body {
         height: 100%;
@@ -13,35 +41,34 @@
       }
 
       body {
-        font-family: 'Inter', Arial, sans-serif;
-        background: #181A20;
-        color: #F3F4F6;
+        font-family: 'Inter', 'Segoe UI', system-ui, Arial, sans-serif;
+        font-size: 12px;
+        background: var(--panel-bg);
+        color: var(--panel-text);
         box-sizing: border-box;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
         overflow: hidden;
+        caret-color: var(--accent);
+      }
+
+      ::selection {
+        background: var(--selection);
       }
 
       .container {
-        padding: 18px 18px 14px 18px;
-        background: #23242A;
-        border-radius: 16px;
-        box-shadow: 0 4px 24px 0 #0004;
+        padding: 14px 14px 12px;
         width: 100%;
-        max-width: 340px;
+        height: 100%;
+        box-sizing: border-box;
         display: flex;
         flex-direction: column;
         gap: 10px;
-        box-sizing: border-box;
       }
 
       h2 {
         text-align: center;
         font-size: 1.13em;
         font-weight: 800;
-        margin: 0 0 2px 0;
+        margin: 2px 0 8px;
         letter-spacing: 0.01em;
       }
 
@@ -49,19 +76,18 @@
         font-size: 0.95em;
         display: flex;
         flex-direction: column;
-        margin-bottom: 0;
       }
 
       .input-group label {
-        margin-bottom: 2px;
-        color: #b3b6c6;
+        margin-bottom: 4px;
+        color: var(--label-text);
         font-weight: 500;
       }
 
       .input-with-value {
         display: flex;
         align-items: center;
-        gap: 6px;
+        gap: 8px;
       }
 
       .input-with-value input[type="range"] {
@@ -69,67 +95,125 @@
       }
 
       .input-with-value .value-display {
-        min-width: 28px;
+        min-width: 34px;
         text-align: right;
-        color: #8ec6ff;
+        color: var(--accent);
         font-weight: 600;
         font-size: 0.97em;
+        font-variant-numeric: tabular-nums;
       }
 
-      input[type="number"],
-      input[type="range"] {
+      input[type="number"] {
         width: 100%;
         box-sizing: border-box;
-        padding: 4px;
-        font-size: 0.97em;
+        padding: 6px 8px;
+        font: inherit;
         border-radius: 5px;
-        border: 1px solid #35364a;
-        background-color: #191a22;
-        color: #F3F4F6;
+        border: 1px solid var(--field-border);
+        background: var(--field-bg);
+        color: var(--panel-text);
         outline: none;
-        transition: border 0.2s;
+        transition: border-color 0.15s, box-shadow 0.15s;
       }
 
-      input[type="number"]:focus,
-      input[type="range"]:focus {
-        border: 1.5px solid #6C63FF;
+      input[type="number"]:hover {
+        border-color: var(--field-border-hover);
       }
 
-      input[type="range"] {
-        accent-color: #48C6EF;
-        height: 2px;
-        margin: 0;
+      input[type="number"]:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 1px var(--accent);
       }
 
       input[type="number"].invalid {
-        border: 1.5px solid #ff7a7a;
+        border-color: var(--error);
+        box-shadow: 0 0 0 1px var(--error);
+      }
+
+      input[type="range"] {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 100%;
+        height: 20px;
+        margin: 0;
+        padding: 0;
+        background: transparent;
+        outline: none;
+        --fill: 50%;
+      }
+
+      input[type="range"]::-webkit-slider-runnable-track {
+        height: 4px;
+        border-radius: 999px;
+        background: linear-gradient(to right, var(--accent) var(--fill), var(--track) var(--fill));
+      }
+
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 14px;
+        height: 14px;
+        margin-top: -5px;
+        border-radius: 50%;
+        background: var(--accent);
+        border: 2px solid var(--panel-bg);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      }
+
+      input[type="range"]::-moz-range-track {
+        height: 4px;
+        border-radius: 999px;
+        background: var(--track);
+      }
+
+      input[type="range"]::-moz-range-progress {
+        height: 4px;
+        border-radius: 999px;
+        background: var(--accent);
+      }
+
+      input[type="range"]::-moz-range-thumb {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--accent);
+        border: 2px solid var(--panel-bg);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      }
+
+      input[type="range"]:focus-visible::-webkit-slider-thumb {
+        box-shadow: 0 0 0 2px var(--panel-bg), 0 0 0 4px var(--accent);
+      }
+
+      input[type="range"]:focus-visible::-moz-range-thumb {
+        box-shadow: 0 0 0 2px var(--panel-bg), 0 0 0 4px var(--accent);
       }
 
       .hint {
-        color: #8b8fa3;
-        font-size: 0.85em;
-        margin-top: 2px;
+        color: var(--hint-text);
+        font-size: 0.9em;
+        margin-top: 4px;
       }
 
       .field-error {
         display: none;
-        color: #ff7a7a;
-        font-size: 0.85em;
-        margin-top: 2px;
+        color: var(--error);
+        font-size: 0.9em;
+        font-weight: 500;
+        margin-top: 4px;
       }
 
       .palette-preview {
         display: none;
         align-items: center;
         gap: 4px;
-        margin-top: 4px;
+        margin: 2px 0 0 24px;
       }
 
       .palette-preview .chip {
-        width: 18px;
-        height: 18px;
+        width: 16px;
+        height: 16px;
         border-radius: 4px;
-        border: 1px solid #0003;
+        border: 1px solid rgba(0, 0, 0, 0.18);
       }
 
       .checkbox-group {
@@ -139,40 +223,58 @@
       }
 
       input[type="checkbox"] {
-        margin-right: 6px;
-        accent-color: #48C6EF;
-        width: 15px;
-        height: 15px;
+        margin: 0 8px 0 0;
+        accent-color: var(--accent);
+        width: 16px;
+        height: 16px;
+      }
+
+      .checkbox-group label {
+        color: var(--panel-text);
+        font-weight: 500;
+        font-size: 0.95em;
+      }
+
+      input[type="checkbox"]:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
       }
 
       .buttons {
         display: flex;
         flex-direction: column;
         gap: 6px;
-        margin-top: 6px;
+        margin-top: 4px;
       }
 
       button {
-        background: linear-gradient(90deg, #6C63FF 0%, #48C6EF 100%);
-        color: #fff;
+        background: linear-gradient(90deg, #6159FA 0%, #0C7CB3 100%);
+        color: #FFFFFF;
         border: none;
         border-radius: 7px;
-        padding: 8px 0;
+        padding: 9px 0;
+        font: inherit;
         font-size: 0.97em;
         font-weight: 700;
         cursor: pointer;
-        transition: filter 0.2s, transform 0.1s, opacity 0.2s;
+        transition: box-shadow 0.15s, transform 0.1s, opacity 0.15s;
         width: 100%;
         box-sizing: border-box;
         letter-spacing: 0.01em;
       }
 
       button:hover:not(:disabled) {
-        filter: brightness(1.1);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.3);
       }
 
       button:active:not(:disabled) {
         transform: translateY(1px);
+        box-shadow: none;
+      }
+
+      button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
       }
 
       button:disabled {
@@ -186,8 +288,8 @@
       <h2>Shape Blur Gradient</h2>
       <div class="input-group">
         <label for="count">Number of shapes (1–300):</label>
-        <input id="count" type="number" value="5" min="1" max="300" step="1">
-        <div id="count-error" class="field-error">Enter an integer from 1 to 300.</div>
+        <input id="count" type="number" value="5" min="1" max="300" step="1" aria-describedby="count-error">
+        <div id="count-error" class="field-error" aria-live="polite">Enter an integer from 1 to 300.</div>
       </div>
       <div class="input-group">
         <label for="blur">Blur amount:</label>
@@ -210,7 +312,7 @@
       </div>
       <div id="palette-preview" class="palette-preview"></div>
       <div class="buttons">
-        <button id="create">Create Effect</button>
+        <button id="create" type="button">Create Effect</button>
       </div>
     </div>
     <script>
@@ -259,6 +361,14 @@
         palettePreview.style.display = 'flex';
       }
 
+      // Keep the painted slider fill in sync with the thumb position.
+      function updateRangeFill(input) {
+        var min = Number(input.min);
+        var max = Number(input.max);
+        var pct = ((Number(input.value) - min) / (max - min)) * 100;
+        input.style.setProperty('--fill', pct + '%');
+      }
+
       createButton.onclick = function () {
         var parsed = parseCount();
         if (!parsed.valid) return;
@@ -282,15 +392,19 @@
       randomCheckbox.addEventListener('change', renderPalette);
       blurInput.addEventListener('input', function () {
         blurValueDisplay.textContent = blurInput.value;
+        updateRangeFill(blurInput);
       });
       opacityInput.addEventListener('input', function () {
         opacityValueDisplay.textContent = opacityInput.value + '%';
+        updateRangeFill(opacityInput);
       });
 
       // Initial state
       validateCount();
       blurValueDisplay.textContent = blurInput.value;
       opacityValueDisplay.textContent = opacityInput.value + '%';
+      updateRangeFill(blurInput);
+      updateRangeFill(opacityInput);
     </script>
   </body>
 </html>
