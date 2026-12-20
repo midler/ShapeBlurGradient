@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2025-12-20T18:30:00Z",
+  "title": "Design System: Shape Blur Gradient",
+  "world": "specimen-sheet (replaced incumbent utility panel; roll seed 828f2e31ce2e7328)",
+  "extensions": {
+    "colorMeta": {
+      "ink-ground": { "role": "neutral", "displayName": "Ink Ground", "canonical": "#161513", "tonalRamp": ["#0f0e0c", "#161513", "#201E19", "#2c2a24", "#4E4A40", "#6e6a5e", "#9A948A", "#B5AFA1"] },
+      "bone-paper": { "role": "neutral", "displayName": "Bone Paper", "canonical": "#F2EFE7", "tonalRamp": ["#191713", "#57523F", "#7A7565", "#9A948A", "#B5AFA1", "#D9D4C5", "#FAF8F1", "#F2EFE7"] },
+      "vermilion-error-dark": { "role": "error", "displayName": "Vermilion (error only)", "canonical": "#FF8A73", "tonalRamp": ["#B3301F", "#c9402c", "#e0553c", "#FF8A73", "#ff9d8a", "#ffb3a3", "#ffc9be", "#ffe0da"] },
+      "amber-change-dark": { "role": "warning", "displayName": "Amber (change/rollback)", "canonical": "#E9A53C", "tonalRamp": ["#7A4E00", "#946100", "#b07600", "#E9A53C", "#efb35c", "#f5c37c", "#f9d29c", "#fce2bd"] },
+      "specimen-red": { "role": "content", "displayName": "Specimen swatch hues (content, not chrome)", "canonical": "hsl(hue, 80%, 60%)", "tonalRamp": ["#EB4747", "#EB8947", "#CAEB47", "#47EB89", "#47ebeb", "#4789EB", "#8947EB", "#EB47CA"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Anton (naming voice)", "purpose": "Title, labels, CTA caps. Uppercase via text-transform; source strings untouched." },
+      "values": { "displayName": "Archivo (counting voice)", "purpose": "Values, hints, statuses, fine print; tabular numerals." }
+    },
+    "shadows": [],
+    "motion": [
+      { "name": "machine-step", "value": "90ms steps(2, end)", "purpose": "All state changes (borders, wells, rings, thumb scale). No soft fades; print changes step." }
+    ],
+    "breakpoints": [],
+    "flatness": { "value": "no shadows, no glows, no gradient chrome", "purpose": "Depth is rims, wells, weight; the only hover depth move is the press inner 2px ground-color keyline." }
+  },
+  "components": [
+    { "name": "Press", "kind": "button", "refersTo": "press-primary", "description": "Full ink board, Anton caps, the loudest mass on the sheet.", "html": "<button class='ds-press'>CREATE EFFECT</button>", "css": ".ds-press{background:#191713;color:#F2EFE7;border:none;border-radius:3px;padding:9px 0;width:100%;font-family:Anton,'Segoe UI',system-ui,Arial,sans-serif;font-size:15px;line-height:14px;font-weight:400;letter-spacing:0.045em;text-transform:uppercase;cursor:pointer;transition:box-shadow 90ms steps(2,end),transform 90ms steps(2,end)}.ds-press:hover{box-shadow:inset 0 0 0 2px #F2EFE7}.ds-press:active{transform:translateY(1px);box-shadow:none}.ds-press:disabled{opacity:.5;cursor:not-allowed}" },
+    { "name": "Number input", "kind": "input", "refersTo": "number-input", "description": "Paper field with hard ink rim; well on hover/focus, vermilion when invalid.", "html": "<input class='ds-num' type='number' value='5'>", "css": ".ds-num{width:100%;height:26px;box-sizing:border-box;padding:4.5px 8px;font:inherit;font-weight:600;line-height:14px;border-radius:3px;border:1.5px solid #191713;background:transparent;color:#191713;outline:none;transition:background-color 90ms steps(2,end),box-shadow 90ms steps(2,end)}.ds-num:hover,.ds-num:focus{background:#FAF8F1}.ds-num:focus{box-shadow:0 0 0 1px #191713}" },
+    { "name": "Chip swatch", "kind": "chip", "refersTo": "chip-swatch", "description": "16px die-cut hue square with 1px ink rim; the sheet's only color-as-content unit.", "html": "<span class='ds-chip' style='background:hsl(72,80%,60%)'></span>", "css": ".ds-chip{display:inline-block;width:16px;height:16px;border-radius:2px;border:1px solid #191713}" },
+    { "name": "Value display", "kind": "input", "refersTo": "values", "description": "34x20 inline precise-entry field with reserved transparent rim; amber flash on rejected edits.", "html": "<input class='ds-value' type='text' value='150' inputmode='numeric'>", "css": ".ds-value{box-sizing:border-box;width:34px;height:20px;padding:0 2px;text-align:right;color:#191713;font-weight:700;font-size:11px;line-height:18px;font-variant-numeric:tabular-nums;background:transparent;border:1px solid transparent;border-radius:2px;outline:none;transition:border-color 90ms steps(2,end),background-color 90ms steps(2,end)}.ds-value:hover{border-color:#7A7565}.ds-value:focus{border-color:#191713;background:#FAF8F1}.ds-value.rollback{border-color:#7A4E00}" },
+    { "name": "Status line", "kind": "custom", "refersTo": "body", "description": "Reserved 13px line: mute by default, vermilion 600 on error, amber 600 on replace escalation.", "html": "<div class='ds-status ds-status-error'>Enter a number from 1 to 300.</div>", "css": ".ds-status{color:#57523F;font-weight:500;font-size:10.8px;line-height:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ds-status-error{color:#B3301F;font-weight:600}.ds-status-warning{color:#7A4E00;font-weight:600}" }
+  ],
+  "narrative": {
+    "northStar": "The Specimen Sheet",
+    "overview": "The panel is the color-exercise card every designer owns: a neutral sheet carrying saturated swatches, every value cataloged like a specimen, everything set in ink. It refuses the anonymous gray utility panel it replaced and refuses gradient decoration - the chrome stays two-ink print and lets the swatches carry all color.",
+    "keyCharacteristics": [
+      "Two inks per theme plus full-strength specimen swatches from the product's own output hues",
+      "Two type voices: Anton names, Archivo counts; embedded woff2 data URIs (offline)",
+      "Die-cut print language: hard ink rims, square chips and thumbs, drawn checkbox, no shadows or glows",
+      "One hairline seam between setup and output; the CTA is the single loudest mass",
+      "Theme from the Figma class only - standalone render identical to hosted"
+    ],
+    "rules": [
+      { "name": "The Two-Inks Rule", "body": "If an element is not a specimen swatch, it is ink on paper: no third hue in the chrome, no gray-with-accent scatter.", "section": "colors" },
+      { "name": "The Vermilion Is Held Out Rule", "body": "Vermilion appears exactly where the plugin says no. Anything that is not an error never takes it.", "section": "colors" },
+      { "name": "The Fields-Not-Accents Rule", "body": "The committed ground and the full-ink press are structural fields; color never appears as scattered accent moments.", "section": "colors" },
+      { "name": "The Two Voices Rule", "body": "Anton names, Archivo counts. No element mixes the voices; no third family enters the sheet.", "section": "typography" }
+    ],
+    "dos": [
+      "Do keep both themes as authored pairs and re-verify contrast numerically after any color change.",
+      "Do keep heights invariant; re-run the 280x312 state matrix after layout edits.",
+      "Do set type through the two voices: Anton for names, Archivo for numbers and prose.",
+      "Do extend the state vocabulary through form before hue (weight, rims, wells).",
+      "Do keep the sheet self-contained: fonts embedded as data URIs, no host token reads."
+    ],
+    "donts": [
+      "Don't introduce gradient decoration, glass, blur, or glowing edges.",
+      "Don't add shadows or colored glows for depth; depth is rims, wells, and weight.",
+      "Don't spend vermilion outside error, or amber outside change/rollback.",
+      "Don't touch ids, texts, the create payload, or the script block to restyle the machine.",
+      "Don't trust document.fonts.check alone when embedding fonts; verify glyph coverage in the subset."
+    ]
+  }
+}
