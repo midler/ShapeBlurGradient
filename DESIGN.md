@@ -159,5 +159,5 @@ Die-cut geometry: 2px radii on chips, thumbs, checkbox and value boxes; 3px on f
 - **Don't** introduce gradient decoration, glass, blur, or glowing edges - the product owns gradients; the chrome is print.
 - **Don't** add shadows or colored glows for depth; depth is rims, wells, and weight.
 - **Don't** spend vermilion outside error, or amber outside change/rollback.
-- **Don't** touch the machine to restyle it: ids, texts, the create payload, and the script block are frozen by the owner (verified byte-identical, md5 4eeb842aa8955c3a2e42330f54ea0258).
+- **Don't** touch the machine to restyle it: ids, texts, and the create payload stay frozen by the owner (verified byte-identical, md5 4eeb842aa8955c3a2e42330f54ea0258). The script block is no longer hard-frozen: the owner authorizes additive behavioral patches - new behavior added alongside the existing, never restyling or rewriting what is there - and each patch must be verified before it lands by the Node-vm mock regression plus the full 280x312 state matrix in the headless browser.
 - **Don't** trust document.fonts.check or width probes alone when embedding fonts - verify glyph coverage in the subset (hmtx/name-table dump); a glyph-less face silently renders fallback text.

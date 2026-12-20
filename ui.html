@@ -616,7 +616,9 @@
           transientStatus = null;
           statusMessage.textContent = countErrorText(parsed);
           statusMessage.classList.add('error');
-          statusMessage.title = '';
+          // The error displaces the target line, so the name stays reachable
+          // as the hover tooltip and is restored once the error clears.
+          statusMessage.title = selectionReady ? selectionText : '';
           countInput.classList.add('invalid');
           countInput.setAttribute('aria-invalid', 'true');
           countInput.setAttribute('aria-describedby', 'status-message');
@@ -677,8 +679,8 @@
           paletteNote.textContent = '8 of ' + total + ' evenly spaced hues';
           paletteNote.title = paletteNote.textContent;
         } else {
-          paletteNote.textContent = '';
-          paletteNote.title = '';
+          paletteNote.textContent = 'All ' + total + ' evenly spaced hues';
+          paletteNote.title = paletteNote.textContent;
         }
       }
 
@@ -800,8 +802,19 @@
           valueInput.select();
         });
         valueInput.addEventListener('keydown', function (e) {
-          if (e.key !== 'Enter') return;
+          if (e.key !== 'Enter' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
           e.preventDefault();
+          if (e.key !== 'Enter') {
+            // ArrowUp/Down steps from the field's number (the slider's value
+            // when the field holds none), clamped to the range, so the commit
+            // below is always an accepted move, never a rollback. Shift = 10.
+            var base = parseInt(valueInput.value, 10);
+            if (!Number.isFinite(base)) base = parseInt(slider.value, 10);
+            var step = (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1);
+            var stepped = Math.min(max, Math.max(min, base + step));
+            valueInput.value = String(stepped);
+            slider.value = String(stepped);
+          }
           commitValueEdit(valueInput, slider, min, max, suffix);
         });
         valueInput.addEventListener('blur', function () {
