@@ -7,7 +7,7 @@ const compat = new FlatCompat({
 
 export default tseslint.config(
   {
-    ignores: ["node_modules/", "code.js", "eslint.config.mjs"],
+    ignores: ["node_modules/", "code.js", "eslint.config.mjs", ".claude/", ".bb/", ".impeccable/"],
   },
   ...tseslint.configs.recommended,
   ...compat.config({
