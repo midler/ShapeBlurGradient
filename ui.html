@@ -74,7 +74,7 @@
          three-shape specimen mark (ellipse, rectangle, triangle — the only
          objects the product ever makes, in the effect's own hues) at the
          right end. 4px of the old bottom margin fund the status seam. */
-      h2 {
+      h1 {
         display: flex;
         align-items: center;
         overflow: hidden;
@@ -237,6 +237,9 @@
         background: transparent;
         outline: none;
         --fill: 50%;
+        /* Adjustability affordance: the die-cut thumb reads as a handle; the
+           horizontal resize cursor confirms the drag before the first press. */
+        cursor: ew-resize;
       }
 
       input[type="range"]::-webkit-slider-runnable-track {
@@ -499,7 +502,7 @@
   </head>
   <body>
     <div class="container">
-      <h2>Shape Blur Gradient<svg class="specimen-mark" aria-hidden="true" focusable="false" width="46" height="12" viewBox="0 0 46 12"><ellipse cx="6.6" cy="6" rx="6.1" ry="5.3" fill="#EB4747"/><rect x="16.7" y="0.8" width="10.4" height="10.4" fill="#4789EB"/><path d="M35.4 11.2 H45.2 L40.3 0.8 Z" fill="#CAEB47"/></svg></h2>
+      <h1>Shape Blur Gradient<svg class="specimen-mark" aria-hidden="true" focusable="false" width="46" height="12" viewBox="0 0 46 12"><ellipse cx="6.6" cy="6" rx="6.1" ry="5.3" fill="#EB4747"/><rect x="16.7" y="0.8" width="10.4" height="10.4" fill="#4789EB"/><path d="M35.4 11.2 H45.2 L40.3 0.8 Z" fill="#CAEB47"/></svg></h1>
       <div class="input-group">
         <label for="count">Number of shapes (1–300):</label>
         <input id="count" type="number" value="5" min="1" max="300" step="1">
