@@ -4,11 +4,33 @@
 const OVERLAY_NAME = "Blur Gradient";
 const MIN_SHAPES = 1;
 const MAX_SHAPES = 300;
+const MIN_BLUR = 0;
+const MAX_BLUR = 400;
+const MIN_OPACITY = 10;
+const MAX_OPACITY = 100;
+const DEFAULT_COUNT = 5;
 const DEFAULT_BLUR = 150;
+const DEFAULT_OPACITY = 70; // panel units: percent
+const SETTINGS_KEY = "settings";
 const SHAPE_TYPES = ["ELLIPSE", "RECTANGLE", "TRIANGLE"] as const;
 
-interface BlurGradientMessage {
-  type: string;
+interface CreateMessage {
+  type: "create-blur-gradient";
+  count: number;
+  blur: number;
+  opacity: number;
+  random: boolean;
+}
+
+// The panel cannot touch clientStorage: it asks on load, the plugin answers.
+interface GetSettingsMessage {
+  type: "get-settings";
+}
+
+type PluginMessage = CreateMessage | GetSettingsMessage;
+
+// Saved between runs, in the panel's own units (opacity in percent).
+interface StoredSettings {
   count: number;
   blur: number;
   opacity: number;
@@ -55,6 +77,58 @@ function findExistingOverlay(target: SceneNode): FrameNode | undefined {
   );
 }
 
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+// Storage is only ever written here, but a changed schema or a corrupted
+// entry must not poison the panel: every field is clamped into range or
+// falls back to the shipped default. Missing fields do the same.
+function clampSettings(raw: unknown): StoredSettings {
+  const s = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+  const count = s.count;
+  const blur = s.blur;
+  const opacity = s.opacity;
+  return {
+    count:
+      typeof count === "number" && Number.isFinite(count)
+        ? Math.round(clamp(count, MIN_SHAPES, MAX_SHAPES))
+        : DEFAULT_COUNT,
+    blur:
+      typeof blur === "number" && Number.isFinite(blur)
+        ? Math.round(clamp(blur, MIN_BLUR, MAX_BLUR))
+        : DEFAULT_BLUR,
+    opacity:
+      typeof opacity === "number" && Number.isFinite(opacity)
+        ? Math.round(clamp(opacity, MIN_OPACITY, MAX_OPACITY))
+        : DEFAULT_OPACITY,
+    random: typeof s.random === "boolean" ? s.random : true,
+  };
+}
+
+// Startup restore: the panel asks on load ("get-settings"), storage answers
+// with one "settings" message. A getAsync failure leaves the panel on its
+// defaults instead of breaking it.
+async function sendSavedSettings(): Promise<void> {
+  let saved: unknown;
+  try {
+    saved = await figma.clientStorage.getAsync(SETTINGS_KEY);
+  } catch (_err) {
+    return; // unreadable storage: keep the current defaults
+  }
+  figma.ui.postMessage({ type: "settings", settings: clampSettings(saved) });
+}
+
+// Persist the parameters of a successful create. Best-effort: a setAsync
+// failure is swallowed here so the create flow never notices.
+async function persistSettings(settings: StoredSettings): Promise<void> {
+  try {
+    await figma.clientStorage.setAsync(SETTINGS_KEY, settings);
+  } catch (_err) {
+    // Storage is a convenience, not a requirement.
+  }
+}
+
 if (figma.editorType === "figma") {
   figma.showUI(__html__, { width: 280, height: 312 });
 
@@ -78,7 +152,13 @@ if (figma.editorType === "figma") {
   figma.on("selectionchange", postSelection);
   postSelection();
 
-  figma.ui.onmessage = (msg: BlurGradientMessage) => {
+  figma.ui.onmessage = (msg: PluginMessage) => {
+    if (msg.type === "get-settings") {
+      void sendSavedSettings();
+      return;
+    }
+    // Backstop: only our own panel sends messages, but a rogue type must
+    // never reach the create flow.
     if (msg.type !== "create-blur-gradient") return;
 
     // Never trust the UI: validate and clamp everything here too.
@@ -89,7 +169,7 @@ if (figma.editorType === "figma") {
     }
     const opacity = Number.isFinite(msg.opacity)
       ? Math.min(1, Math.max(0.01, msg.opacity))
-      : 0.7;
+      : DEFAULT_OPACITY / 100;
     const blur = Number.isFinite(msg.blur) && msg.blur >= 0 ? msg.blur : DEFAULT_BLUR;
 
     try {
@@ -107,7 +187,11 @@ if (figma.editorType === "figma") {
         : target.parent ?? figma.currentPage;
 
       if (parent.type === "INSTANCE" || parent.type === "BOOLEAN_OPERATION") {
-        figma.notify("Cannot add layers inside a " + (parent.type === "INSTANCE" ? "instance" : "boolean group"));
+        figma.notify(
+          parent.type === "INSTANCE"
+            ? "Can't add layers inside an instance — select the frame above it"
+            : "Can't add layers inside a boolean group — select the group itself"
+        );
         return;
       }
 
@@ -181,6 +265,15 @@ if (figma.editorType === "figma") {
 
       figma.currentPage.selection = created;
       figma.viewport.scrollAndZoomIntoView([frame]);
+      // The create succeeded: remember its parameters (panel units) so the
+      // next run starts where the user left off. Saved on create only —
+      // never on individual input events.
+      void persistSettings({
+        count,
+        blur: Math.round(clamp(blur, MIN_BLUR, MAX_BLUR)),
+        opacity: Math.round(clamp(opacity * 100, MIN_OPACITY, MAX_OPACITY)),
+        random: msg.random === true,
+      });
       // Tell the user when a previous overlay was actually replaced, since
       // its hand edits are gone (Undo brings the old overlay back).
       figma.notify(

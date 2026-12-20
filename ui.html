@@ -108,13 +108,38 @@
         min-width: 40px;
       }
 
+      /* The value display is a tiny inline input (Figma-native precise
+         entry): same fixed box as the old read-only span, so the slider row
+         keeps its height in every state. The 1px border is reserved
+         (transparent until hover/focus) so focus never shifts layout. */
       .input-with-value .value-display {
+        flex: none;
+        box-sizing: border-box;
+        width: 34px;
         min-width: 34px;
+        height: 20px;
+        padding: 0 2px;
         text-align: right;
         color: var(--accent);
+        font-family: inherit;
         font-weight: 600;
         font-size: 0.97em;
+        line-height: 18px;
         font-variant-numeric: tabular-nums;
+        background: transparent;
+        border: 1px solid transparent;
+        border-radius: 4px;
+        outline: none;
+        transition: border-color 0.15s, background-color 0.15s;
+      }
+
+      .input-with-value .value-display:hover {
+        border-color: var(--field-border);
+      }
+
+      .input-with-value .value-display:focus {
+        border-color: var(--accent);
+        background: var(--field-bg);
       }
 
       input[type="number"] {
@@ -359,7 +384,7 @@
         <div class="input-with-value">
           <label for="blur">Blur amount:</label>
           <input id="blur" type="range" min="0" max="400" value="150">
-          <span id="blur-value" class="value-display">150</span>
+          <input id="blur-value" class="value-display" type="text" inputmode="numeric" value="150" maxlength="3" aria-label="Blur value">
         </div>
         <div class="hint">0 = a random radius for each shape.</div>
       </div>
@@ -367,7 +392,7 @@
         <div class="input-with-value">
           <label for="opacity">Opacity:</label>
           <input id="opacity" type="range" min="10" max="100" value="70">
-          <span id="opacity-value" class="value-display">70%</span>
+          <input id="opacity-value" class="value-display" type="text" inputmode="numeric" value="70%" maxlength="4" aria-label="Opacity value">
         </div>
       </div>
       <div class="checkbox-group">
@@ -399,6 +424,10 @@
 
       var MIN_COUNT = 1;
       var MAX_COUNT = 300;
+      var BLUR_MIN = 0;
+      var BLUR_MAX = 400;
+      var OPACITY_MIN = 10;
+      var OPACITY_MAX = 100;
       var NO_SELECTION_TEXT = 'Select a frame, shape or group';
 
       // Selection state arrives from code.ts on "selectionchange" and at load.
@@ -495,6 +524,10 @@
           updateContract();
           return;
         }
+        if (msg.type === 'settings') {
+          applySettings(msg.settings);
+          return;
+        }
         if (msg.type !== 'selection-changed') return;
         if (msg.selected === 1 && msg.name) {
           selectionReady = true;
@@ -538,21 +571,97 @@
 
       countInput.addEventListener('input', validateCount);
       randomCheckbox.addEventListener('change', renderPalette);
-      blurInput.addEventListener('input', function () {
-        blurValueDisplay.textContent = blurInput.value;
+
+      // One sync path per slider pair: the inline field mirrors the slider
+      // and the painted fill follows the thumb. Used by drag, typing and
+      // settings restore alike.
+      function syncBlurControls() {
+        blurValueDisplay.value = blurInput.value;
         updateRangeFill(blurInput);
-      });
-      opacityInput.addEventListener('input', function () {
-        opacityValueDisplay.textContent = opacityInput.value + '%';
+      }
+
+      function syncOpacityControls() {
+        opacityValueDisplay.value = opacityInput.value + '%';
         updateRangeFill(opacityInput);
+      }
+
+      // Commit an edited field: an integer inside the range moves the
+      // slider, anything else (empty, garbage, out of range) falls back to
+      // the slider's last valid value. Either way the field ends up showing
+      // the slider's state, so the row never changes size.
+      function commitValueEdit(valueInput, slider, min, max, suffix) {
+        var raw = valueInput.value.replace(/%\s*$/, '').trim();
+        if (/^[0-9]+$/.test(raw)) {
+          var n = parseInt(raw, 10);
+          if (n >= min && n <= max) slider.value = String(n);
+        }
+        valueInput.value = slider.value + suffix;
+        updateRangeFill(slider);
+      }
+
+      function wireValueEdit(valueInput, slider, min, max, suffix) {
+        valueInput.addEventListener('focus', function () {
+          valueInput.select();
+        });
+        valueInput.addEventListener('keydown', function (e) {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          commitValueEdit(valueInput, slider, min, max, suffix);
+        });
+        valueInput.addEventListener('blur', function () {
+          commitValueEdit(valueInput, slider, min, max, suffix);
+        });
+      }
+
+      wireValueEdit(blurValueDisplay, blurInput, BLUR_MIN, BLUR_MAX, '');
+      wireValueEdit(opacityValueDisplay, opacityInput, OPACITY_MIN, OPACITY_MAX, '%');
+
+      blurInput.addEventListener('input', syncBlurControls);
+      opacityInput.addEventListener('input', syncOpacityControls);
+
+      // Figma-native shortcut: Enter in the count field submits through the
+      // exact same path as the button — valid input creates, invalid input
+      // shows the shared validation message. No separate Enter logic.
+      countInput.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        validateCount();
+        createButton.click();
       });
+
+      // Saved settings come back clamped from code.ts (clientStorage lives
+      // on the plugin side). Applied through the same sync paths as manual
+      // input, so sliders, value fields, range fills, the status line and
+      // the palette preview all follow. Unknown or invalid fields keep the
+      // current defaults.
+      function applySettings(s) {
+        if (!s || typeof s !== 'object') return;
+        if (typeof s.count === 'number' && s.count >= MIN_COUNT && s.count <= MAX_COUNT) {
+          countInput.value = String(Math.round(s.count));
+        }
+        if (typeof s.blur === 'number' && s.blur >= BLUR_MIN && s.blur <= BLUR_MAX) {
+          blurInput.value = String(Math.round(s.blur));
+        }
+        if (typeof s.opacity === 'number' && s.opacity >= OPACITY_MIN && s.opacity <= OPACITY_MAX) {
+          opacityInput.value = String(Math.round(s.opacity));
+        }
+        if (typeof s.random === 'boolean') {
+          randomCheckbox.checked = s.random;
+        }
+        syncBlurControls();
+        syncOpacityControls();
+        validateCount();
+      }
 
       // Initial state
       validateCount();
-      blurValueDisplay.textContent = blurInput.value;
-      opacityValueDisplay.textContent = opacityInput.value + '%';
-      updateRangeFill(blurInput);
-      updateRangeFill(opacityInput);
+      syncBlurControls();
+      syncOpacityControls();
+
+      // Ask the plugin for the settings saved on the last successful create.
+      // It answers with one clamped {type:'settings'} message, or stays
+      // silent when storage fails, leaving the defaults above.
+      parent.postMessage({ pluginMessage: { type: 'get-settings' } }, '*');
     </script>
   </body>
 </html>
