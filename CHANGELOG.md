@@ -2,7 +2,7 @@
 
 All notable changes to the Shape Blur Gradient Figma plugin are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## 1.1.0
+## 1.2.0
 
 The panel was redesigned into a new visual world ("Specimen Sheet") and hardened through three design-critique passes (Design Health Score 27/40 -> 32/40). The blur-generation machine is unchanged: the overlay is still built only from standard, fully editable Figma objects.
 

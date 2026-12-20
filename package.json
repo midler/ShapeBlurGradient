@@ -1,6 +1,6 @@
 {
   "name": "shape-blur-gradient",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Figma plugin that generates soft gradients from blurred shapes (ellipse, rectangle, triangle) inside the selected object",
   "main": "code.js",
   "scripts": {
