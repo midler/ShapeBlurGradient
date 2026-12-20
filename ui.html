@@ -168,6 +168,15 @@
         background: var(--field-bg);
       }
 
+      /* Rejected inline edit: the warning tone flashes on the reserved
+         border for ~600ms, then the field returns to normal. No text and no
+         layout movement — the 1px border is already reserved transparent.
+         Placed after :hover/:focus so the tint wins while the field keeps
+         focus (equal specificity, later in source order). */
+      .input-with-value .value-display.rollback {
+        border-color: var(--warning);
+      }
+
       input[type="number"] {
         width: 100%;
         box-sizing: border-box;
@@ -461,8 +470,11 @@
         <span id="palette-note" class="palette-note"></span>
       </div>
       <div id="palette-preview" class="palette-preview"></div>
-      <div class="status">
-        <div id="status-message" class="status-line" aria-live="polite"></div>
+      <!-- One live region covers the whole status block: target/selection,
+           validation, created/failed and the replace escalation all announce
+           politely; tone and title-only changes stay decorative. -->
+      <div class="status" aria-live="polite">
+        <div id="status-message" class="status-line"></div>
         <div id="replace-contract" class="status-line fineprint">Replaces the previous overlay — Undo restores it</div>
       </div>
       <div class="buttons">
@@ -500,8 +512,15 @@
       var CONTRACT_BASE = 'Replaces the previous overlay — Undo restores it';
       var CONTRACT_EXISTS = 'Replaces the existing overlay — Undo restores it';
 
+      // Outcome of the last create attempt, from "created"/"create-error".
+      // It holds the status line until a legitimate overwrite: a selection
+      // change, a validation error, or settings application.
+      var transientStatus = null;
+
       function updateContract() {
-        replaceContract.textContent = overlayExists ? CONTRACT_EXISTS : CONTRACT_BASE;
+        var text = overlayExists ? CONTRACT_EXISTS : CONTRACT_BASE;
+        if (replaceContract.textContent === text) return; // no-op writes would re-announce the live region
+        replaceContract.textContent = text;
         replaceContract.classList.toggle('warning', overlayExists);
       }
 
@@ -526,6 +545,9 @@
       function updateStatus() {
         var parsed = parseCount();
         if (!parsed.valid) {
+          // A validation error is a legitimate overwrite: any create
+          // outcome yields to the reason Create is blocked right now.
+          transientStatus = null;
           statusMessage.textContent = countErrorText(parsed);
           statusMessage.classList.add('error');
           statusMessage.title = '';
@@ -536,9 +558,10 @@
           countInput.classList.remove('invalid');
           countInput.removeAttribute('aria-invalid');
           countInput.removeAttribute('aria-describedby');
-          statusMessage.textContent = selectionText;
-          statusMessage.title = selectionReady ? selectionText : '';
-          statusMessage.classList.remove('error');
+          var line = transientStatus || { text: selectionText };
+          statusMessage.textContent = line.text;
+          statusMessage.title = transientStatus ? transientStatus.text : (selectionReady ? selectionText : '');
+          statusMessage.classList.toggle('error', !!(transientStatus && transientStatus.tone === 'error'));
         }
         createButton.disabled = !parsed.valid || !selectionReady;
       }
@@ -605,7 +628,20 @@
           applySettings(msg.settings);
           return;
         }
+        if (msg.type === 'created') {
+          transientStatus = {
+            text: (msg.replaced ? 'Replaced on ' : 'Created on ') + msg.target + ' — Undo reverts'
+          };
+          updateStatus();
+          return;
+        }
+        if (msg.type === 'create-error') {
+          transientStatus = { text: msg.reason, tone: 'error' };
+          updateStatus();
+          return;
+        }
         if (msg.type !== 'selection-changed') return;
+        transientStatus = null; // a selection change legitimately overwrites the last create outcome
         if (msg.selected === 1 && msg.name) {
           selectionReady = true;
           selectionText = 'Target: ' + msg.name;
@@ -666,14 +702,31 @@
       // slider, anything else (empty, garbage, out of range) falls back to
       // the slider's last valid value. Either way the field ends up showing
       // the slider's state, so the row never changes size.
+      // Brief, restrained rollback feedback: the reserved border flashes
+      // the warning tone for ~600ms, then returns to normal. No text, no
+      // layout movement.
+      function flashRollback(valueInput) {
+        if (valueInput._rollbackTimer) clearTimeout(valueInput._rollbackTimer);
+        valueInput.classList.add('rollback');
+        valueInput._rollbackTimer = setTimeout(function () {
+          valueInput.classList.remove('rollback');
+          valueInput._rollbackTimer = null;
+        }, 600);
+      }
+
       function commitValueEdit(valueInput, slider, min, max, suffix) {
         var raw = valueInput.value.replace(/%\s*$/, '').trim();
+        var accepted = false;
         if (/^[0-9]+$/.test(raw)) {
           var n = parseInt(raw, 10);
-          if (n >= min && n <= max) slider.value = String(n);
+          if (n >= min && n <= max) {
+            slider.value = String(n);
+            accepted = true;
+          }
         }
         valueInput.value = slider.value + suffix;
         updateRangeFill(slider);
+        if (!accepted) flashRollback(valueInput);
       }
 
       function wireValueEdit(valueInput, slider, min, max, suffix) {
@@ -725,6 +778,7 @@
         if (typeof s.random === 'boolean') {
           randomCheckbox.checked = s.random;
         }
+        transientStatus = null; // settings application legitimately overwrites
         syncBlurControls();
         syncOpacityControls();
         validateCount();

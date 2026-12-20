@@ -29,6 +29,19 @@ interface GetSettingsMessage {
 
 type PluginMessage = CreateMessage | GetSettingsMessage;
 
+// Plugin -> panel: the outcome of a create attempt. The panel acknowledges
+// both in its status line, so a fire-and-forget send is never silent there.
+interface CreatedMessage {
+  type: "created";
+  target: string;
+  replaced: boolean;
+}
+
+interface CreateErrorMessage {
+  type: "create-error";
+  reason: string;
+}
+
 // Saved between runs, in the panel's own units (opacity in percent).
 interface StoredSettings {
   count: number;
@@ -161,10 +174,18 @@ if (figma.editorType === "figma") {
     // never reach the create flow.
     if (msg.type !== "create-blur-gradient") return;
 
+    // Every rejection pairs the canvas toast with a panel message, so the
+    // UI can name the failure in its status line too.
+    const rejectWith = (reason: string): void => {
+      figma.notify(reason);
+      const message: CreateErrorMessage = { type: "create-error", reason };
+      figma.ui.postMessage(message);
+    };
+
     // Never trust the UI: validate and clamp everything here too.
     const count = Math.floor(msg.count);
     if (!Number.isFinite(count) || count < MIN_SHAPES || count > MAX_SHAPES) {
-      figma.notify("Number of shapes must be between " + MIN_SHAPES + " and " + MAX_SHAPES);
+      rejectWith("Number of shapes must be between " + MIN_SHAPES + " and " + MAX_SHAPES);
       return;
     }
     const opacity = Number.isFinite(msg.opacity)
@@ -175,7 +196,7 @@ if (figma.editorType === "figma") {
     try {
       const selection = figma.currentPage.selection;
       if (selection.length !== 1) {
-        figma.notify("Please select exactly one object");
+        rejectWith("Please select exactly one object");
         return;
       }
       const target = selection[0];
@@ -187,7 +208,7 @@ if (figma.editorType === "figma") {
         : target.parent ?? figma.currentPage;
 
       if (parent.type === "INSTANCE" || parent.type === "BOOLEAN_OPERATION") {
-        figma.notify(
+        rejectWith(
           parent.type === "INSTANCE"
             ? "Can't add layers inside an instance — select the frame above it"
             : "Can't add layers inside a boolean group — select the group itself"
@@ -281,8 +302,16 @@ if (figma.editorType === "figma") {
           ? "Replaced the previous overlay — Undo restores it"
           : count + (count === 1 ? " blur shape created" : " blur shapes created")
       );
+      // Panel-side acknowledgment, posted last so it lands after the
+      // selection change the create itself triggers.
+      const createdMessage: CreatedMessage = {
+        type: "created",
+        target: target.name,
+        replaced,
+      };
+      figma.ui.postMessage(createdMessage);
     } catch (err) {
-      figma.notify("Plugin error: " + (err instanceof Error ? err.message : String(err)));
+      rejectWith("Plugin error: " + (err instanceof Error ? err.message : String(err)));
     }
   };
 }
