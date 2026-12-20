@@ -45,6 +45,16 @@ function getPredefinedColor(index: number, total: number): RGB {
   return hslToRgb((index / total) * 360, 0.8, 0.6);
 }
 
+// A previous run's overlay for this target: a child named "Blur Gradient"
+// inside a frame target, otherwise a sibling of the target above it.
+function findExistingOverlay(target: SceneNode): FrameNode | undefined {
+  const parent: BaseNode & ChildrenMixin =
+    target.type === "FRAME" ? target : target.parent ?? figma.currentPage;
+  return parent.children.find(
+    (child): child is FrameNode => child.type === "FRAME" && child.name === OVERLAY_NAME
+  );
+}
+
 if (figma.editorType === "figma") {
   figma.showUI(__html__, { width: 280, height: 312 });
 
@@ -52,10 +62,17 @@ if (figma.editorType === "figma") {
   // Create button (plugin precondition: exactly one selected object).
   const postSelection = (): void => {
     const selection = figma.currentPage.selection;
+    const single = selection.length === 1;
     figma.ui.postMessage({
       type: "selection-changed",
       selected: selection.length,
-      name: selection.length === 1 ? selection[0].name : null,
+      name: single ? selection[0].name : null,
+    });
+    // Let the panel escalate the replace contract before the user clicks:
+    // true only for a single target that already carries an overlay.
+    figma.ui.postMessage({
+      type: "overlay-exists",
+      exists: single ? findExistingOverlay(selection[0]) !== undefined : false,
     });
   };
   figma.on("selectionchange", postSelection);
@@ -97,9 +114,7 @@ if (figma.editorType === "figma") {
       // A previous run's overlay is removed first, so repeated clicks update
       // the effect in place instead of stacking duplicate frames. Removing it
       // before computing the insert index keeps the z-order stable.
-      const previous = parent.children.find(
-        (child): child is FrameNode => child.type === "FRAME" && child.name === OVERLAY_NAME
-      );
+      const previous = findExistingOverlay(target);
       const replaced = previous !== undefined;
       if (previous) previous.remove();
 
@@ -167,10 +182,10 @@ if (figma.editorType === "figma") {
       figma.currentPage.selection = created;
       figma.viewport.scrollAndZoomIntoView([frame]);
       // Tell the user when a previous overlay was actually replaced, since
-      // its hand edits are gone (Ctrl+Z brings the old overlay back).
+      // its hand edits are gone (Undo brings the old overlay back).
       figma.notify(
         replaced
-          ? "Replaced the previous overlay — Ctrl+Z restores it"
+          ? "Replaced the previous overlay — Undo restores it"
           : count + (count === 1 ? " blur shape created" : " blur shapes created")
       );
     } catch (err) {

@@ -19,6 +19,7 @@
         --track: var(--figma-color-border-strong, #35364A);
         --accent: #8EC6FF;
         --error: var(--figma-color-text-danger, #FF7A7A);
+        --warning: var(--figma-color-text-warning, #FFB454);
         --selection: rgba(142, 198, 255, 0.32);
         color-scheme: dark;
       }
@@ -29,6 +30,7 @@
         /* Figma's light danger token is too light for 10px text (3.7:1); a
            same-hue darker red keeps the message at AA. */
         --error: #C0392B;
+        --warning: #8F5B00;
         --selection: rgba(12, 124, 179, 0.22);
         color-scheme: light;
       }
@@ -208,11 +210,20 @@
         margin-top: 2px;
       }
 
+      /* Hard-reserved slot like .status: the row stays in the flex flow and
+         only its visibility toggles, so showing or hiding the palette preview
+         never moves the button or the panel height. */
       .palette-preview {
-        display: none;
+        display: flex;
+        visibility: hidden;
         align-items: center;
         gap: 4px;
+        height: 18px;
         margin: 2px 0 0 24px;
+      }
+
+      .palette-preview.shown {
+        visibility: visible;
       }
 
       .palette-preview .chip {
@@ -278,6 +289,13 @@
 
       .status-line.error {
         color: var(--error);
+        font-weight: 500;
+      }
+
+      /* Replace contract escalated: an overlay already exists for this target.
+         Tone only — the line keeps its size and the status block its height. */
+      .status-line.warning {
+        color: var(--warning);
         font-weight: 500;
       }
 
@@ -360,7 +378,7 @@
       <div id="palette-preview" class="palette-preview"></div>
       <div class="status">
         <div id="status-message" class="status-line" aria-live="polite"></div>
-        <div class="status-line fineprint">Replaces the previous overlay — Ctrl+Z restores it</div>
+        <div id="replace-contract" class="status-line fineprint">Replaces the previous overlay — Undo restores it</div>
       </div>
       <div class="buttons">
         <button id="create" type="button">Create Effect</button>
@@ -376,6 +394,7 @@
       var palettePreview = document.getElementById('palette-preview');
       var paletteNote = document.getElementById('palette-note');
       var statusMessage = document.getElementById('status-message');
+      var replaceContract = document.getElementById('replace-contract');
       var createButton = document.getElementById('create');
 
       var MIN_COUNT = 1;
@@ -386,6 +405,17 @@
       var selectionReady = false;
       var selectionText = NO_SELECTION_TEXT;
 
+      // "overlay-exists" says the current target already carries a Blur
+      // Gradient overlay, so the replace contract escalates before Create.
+      var overlayExists = false;
+      var CONTRACT_BASE = 'Replaces the previous overlay — Undo restores it';
+      var CONTRACT_EXISTS = 'Replaces the existing overlay — Undo restores it';
+
+      function updateContract() {
+        replaceContract.textContent = overlayExists ? CONTRACT_EXISTS : CONTRACT_BASE;
+        replaceContract.classList.toggle('warning', overlayExists);
+      }
+
       function parseCount() {
         var raw = countInput.value.trim();
         var n = Number(raw);
@@ -393,8 +423,13 @@
         return { raw: raw, n: valid ? n : 0, valid: valid };
       }
 
+      // Three distinct diagnoses: empty, not an integer, integer out of
+      // range — each names the actual constraint the user violated.
       function countErrorText(parsed) {
-        return parsed.raw === '' ? 'Enter a number from 1 to 300.' : 'Enter an integer from 1 to 300.';
+        if (parsed.raw === '') return 'Enter a number from 1 to 300.';
+        var n = Number(parsed.raw);
+        if (!Number.isFinite(n) || !Number.isInteger(n)) return 'Enter an integer from 1 to 300.';
+        return 'Choose a number from 1 to 300.';
       }
 
       // The status line shows the one thing blocking Create: the field error
@@ -426,7 +461,7 @@
 
       function renderPalette() {
         if (randomCheckbox.checked) {
-          palettePreview.style.display = 'none';
+          palettePreview.classList.remove('shown');
           paletteNote.textContent = '';
           paletteNote.title = '';
           return;
@@ -442,7 +477,7 @@
           html += '<span class="chip" style="background:hsl(' + hue + ',80%,60%)"></span>';
         }
         palettePreview.innerHTML = html;
-        palettePreview.style.display = 'flex';
+        palettePreview.classList.add('shown');
         if (total > 8) {
           paletteNote.textContent = '8 of ' + total + ' evenly spaced hues';
           paletteNote.title = paletteNote.textContent;
@@ -454,7 +489,13 @@
 
       window.onmessage = function (event) {
         var msg = event.data && event.data.pluginMessage;
-        if (!msg || msg.type !== 'selection-changed') return;
+        if (!msg) return;
+        if (msg.type === 'overlay-exists') {
+          overlayExists = !!msg.exists;
+          updateContract();
+          return;
+        }
+        if (msg.type !== 'selection-changed') return;
         if (msg.selected === 1 && msg.name) {
           selectionReady = true;
           selectionText = 'Target: ' + msg.name;
